@@ -11,7 +11,7 @@ async function boot(page) {
     localStorage.setItem('gymverse_profiles_v1', JSON.stringify({
       schemaVersion: 1, activeProfileId: 'synthetic-profile', profiles: [{
         id: 'synthetic-profile', name: 'Testowy profil', attributes: {
-          age: 32, trainingGoal: 'fitness', equipment: ['machines', 'dumbbells', 'bench', 'cables'],
+          age: 32, weightKg: 80, trainingGoal: 'fitness', equipment: ['machines', 'dumbbells', 'bench', 'cables'],
           restrictions: ['overhead_press'], experience: 'beginner'
         }, data: {}
       }]
@@ -27,13 +27,17 @@ async function enterGenerator(page) {
   await expect(page.locator('.generator-wizard')).toBeVisible();
 }
 
-async function generate(page, count) {
+async function generate(page, count, cardio) {
   await expect(page.locator('.generator-wizard > p')).toContainText('Krok 1 z 4');
   await page.locator('#generatorGoal').selectOption('hypertrophy');
   await page.locator('[data-act="generatorNext"]').click();
   await setGeneratorDays(page,count);
   await page.locator('[data-act="generatorNext"]').click();
   await expect(page.locator('.generator-wizard > p')).toContainText('Krok 3 z 4');
+  if (cardio) {
+    await page.locator('#generatorCardio').selectOption(cardio.id);
+    await page.locator('#generatorCardioMinutes').fill(String(cardio.minutes));
+  }
   await page.locator('[data-act="generatorNext"]').click();
   await expect(page.locator('#generatorReview')).toContainText(`${count} dni w tygodniu`);
   await page.locator('[data-act="generatePlan"]').click();
@@ -54,6 +58,36 @@ async function openOwnPlan(page,index){
   await expect(page.locator('#view-planedit [data-act="peOpen"]')).toHaveCount(3);
   await page.locator('#view-planedit [data-act="peOpen"]').nth(index).click();
 }
+
+test('generated cardio saves timed results and shows actual duration energy in the summary', async ({ page }) => {
+  await boot(page);
+  await enterGenerator(page);
+  await generate(page, 3, { id: 'treadmill_incline', minutes: 20 });
+  const preview = page.locator('#generatorPreview');
+  await expect(preview.locator('[data-exercise-id="treadmill_incline"]')).toContainText('168 kcal');
+  await expect(preview.locator('#generatedEnergy')).toContainText('tydzień');
+  await expect(preview).not.toContainText(/hip_hinge|Braki katalogu:/);
+  await page.locator('[data-act="saveGeneratedPreview"]').click();
+  await page.locator('[data-act="programQuickStart"]').click();
+  const workout = page.locator('#view-workout');
+  await expect(workout).toHaveClass(/active/);
+  for (let index = 0; index < 4 && !(await workout.getAttribute('data-timed') === 'true'); index++) {
+    await workout.locator('#btnNextStep').click();
+  }
+  await expect(workout.locator('#currentExName')).toContainText('Bieżnia');
+  await expect(workout.locator('#thWeight')).toBeHidden();
+  await workout.getByRole('textbox', { name: 'Czas (min), seria 1' }).fill('15');
+  await workout.locator('#btnDone_0').click();
+  await expect(workout.locator('#btnDone_0')).toHaveClass(/completed/);
+  await workout.locator('[data-act="finish"]').click();
+  await expect(page.locator('#sumEnergy')).toHaveText('≈ 126 kcal');
+  await expect(page.locator('#sumReps')).toHaveText('0');
+  await expect(page.locator('#sumVolume')).toHaveText('0 kg');
+  await page.locator('#sumEnergyDetails summary').click();
+  await expect(page.locator('#sumEnergyDetails')).toContainText('Bieżnia');
+  const history = await page.evaluate(async () => JSON.parse((await window.__gymverseTestHarness.getStore().refreshSnapshot()).gymverse_history));
+  expect(history.at(-1)).toMatchObject({ totalReps: 0, totalVolume: 0, details: [{ exerciseId: 'treadmill_incline', reps: 15, weight: 0 }] });
+});
 
 test('own-plan view and generator stay separate; generator uses four steps', async ({ page }) => {
   await boot(page);
@@ -354,8 +388,10 @@ test('generator and plan merge module are available offline in the new worker ca
   await boot(page);await page.evaluate(()=>navigator.serviceWorker.ready);await page.reload();
   expect(await page.evaluate(()=>!!navigator.serviceWorker.controller)).toBe(true);
   expect(await page.evaluate(async()=>{
-    const cache=await caches.open('gymverse-v63');
+    const cache=await caches.open('gymverse-v66');
     return !!await cache.match(new URL('./src/features/plans/plan-merge.js',location.href))
+      && !!await cache.match(new URL('./src/exercise/energy-estimate.js',location.href))
+      && !!await cache.match(new URL('./src/exercise/catalog-expansion.js',location.href))
       && !!await cache.match(new URL('./src/features/plans/programs.js?v=63',location.href));
   })).toBe(true);
   await context.setOffline(true);await page.reload();await enterGenerator(page);await generate(page,1);await page.locator('[data-act="saveGeneratedPreview"]').click();await expect(page.locator('#view-plans')).toHaveClass(/active/);

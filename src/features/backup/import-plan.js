@@ -1,4 +1,4 @@
-import { DRAFT_KEY, readWorkingDrafts } from '../plans/program-drafts.js';
+import { DRAFT_KEY, readWorkingDrafts } from '../plans/program-drafts.js?v=66';
 // Compare source metrics rather than derived totals and catalog display names.
 function legacySessionFingerprint(session) {
   const value=structuredClone(session);delete value.id;
@@ -9,7 +9,7 @@ function legacySessionFingerprint(session) {
   }
   return canonical(value);
 }
-import { PROFILE_DATA_KEYS, readProfileState } from '../profiles/profile-model.js';
+import { PROFILE_DATA_KEYS, readProfileState } from '../profiles/profile-model.js?v=66';
 import { validatePlanPrograms } from '../plans/programs.js';
 const clone = value => structuredClone(value);
 const canonical = value => Array.isArray(value) ? '[' + value.map(canonical).join(',') + ']' : value && typeof value === 'object' ? '{' + Object.keys(value).sort().map(k => JSON.stringify(k)+':'+canonical(value[k])).join(',') + '}' : JSON.stringify(value);

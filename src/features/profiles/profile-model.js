@@ -1,4 +1,4 @@
-import { DRAFT_KEY, readWorkingDrafts } from '../plans/program-drafts.js';
+import { DRAFT_KEY, readWorkingDrafts } from '../plans/program-drafts.js?v=66';
 const withoutProgramDrafts = snapshot => { if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) return snapshot; const { gymverse_program_drafts_v1, ...profileData } = snapshot; return profileData; };
 import { validatePlanPrograms } from '../plans/programs.js';
 const PROFILE_STATE_KEY = 'gymverse_profiles_v1';

@@ -92,6 +92,7 @@ header {
 .exercise-hero { background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-bottom: 10px; }
 .exercise-presentation { padding: 12px 14px 14px; border-bottom: 1px solid var(--border); }
 .exercise-presentation[hidden], #legacyExerciseImageBox[hidden] { display: none !important; }
+#view-workout[data-timed="true"] [hidden] { display: none !important; }
 .exercise-presentation__group { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 10px; }
 .exercise-presentation__group[hidden] { display: none !important; }
 .exercise-presentation__group button { min-height: 38px; border: 1px solid var(--border); border-radius: 999px; padding: 8px 13px; background: var(--card-sub); color: var(--text); font-size: .82rem; font-weight: 700; cursor: pointer; }
@@ -344,6 +345,7 @@ select.select-custom, input.select-custom { width: 100%; background: var(--card-
         <h2><span id="currentExName"></span><span id="swappedTag" class="swapped-tag" hidden>zamiennik</span></h2>
         <div class="hero-hint" id="currentExVariant"></div>
         <div class="hero-target" id="currentExTarget"></div>
+        <p class="small muted" id="currentExEnergy"></p>
         <div class="hero-hint" id="currentExHint"></div>
         <div class="hero-hint hero-warm" id="currentExWarm"></div>
         <div class="hero-hint hero-alert" id="currentExAlert"></div>
@@ -370,7 +372,7 @@ select.select-custom, input.select-custom { width: 100%; background: var(--card-
     </div>
 
     <table class="sets-table">
-      <thead><tr><th>Nr</th><th>Poprzednio</th><th id="thWeight">Ciężar</th><th>Powt.</th><th></th></tr></thead>
+      <thead><tr><th>Nr</th><th>Poprzednio</th><th id="thWeight">Ciężar</th><th id="thMeasure">Powt.</th><th></th></tr></thead>
       <tbody id="setsBody"></tbody>
     </table>
     <div id="sessionSaveStatus" role="status" aria-live="polite" hidden></div>
@@ -415,7 +417,9 @@ select.select-custom, input.select-custom { width: 100%; background: var(--card-
       <div class="stat-card"><div class="val" id="sumVolume">0 kg</div><div class="lbl">Tonaż</div></div>
       <div class="stat-card"><div class="val" id="sumReps">0</div><div class="lbl">Powtórzenia</div></div>
       <div class="stat-card"><div class="val" id="sumTime">0 min</div><div class="lbl">Czas</div></div>
+      <div class="stat-card"><div class="val" id="sumEnergy">—</div><div class="lbl">Szac. aktywne kcal</div></div>
     </div>
+    <div id="sumEnergyDetails"></div>
     <div id="sumCompare"></div>
     <div id="recordsBox"></div>
     <div id="sumBackup"></div>
@@ -685,7 +689,7 @@ const GROUP_BASE = {
   leg_press: 'Nogi', leg_curl: 'Nogi', leg_extension: 'Nogi', smith_squat: 'Nogi'
 };
 const BW_BASE = ['pullup', 'dips', 'pushup'];
-const GROUPS_LIST = ['Klatka', 'Plecy', 'Barki', 'Biceps', 'Triceps', 'Nogi', 'Brzuch', 'Inne'];
+const GROUPS_LIST = ['Klatka', 'Plecy', 'Barki', 'Biceps', 'Triceps', 'Nogi', 'Brzuch', 'Cardio', 'Rozciąganie', 'Inne'];
 const MAIN_GROUPS = ['Klatka', 'Plecy', 'Barki', 'Biceps', 'Triceps', 'Nogi'];
 const COMPOUND = new Set(['bench_flat', 'db_incline', 'db_bench', 'chest_machine', 'leg_press', 'lat_pulldown_wide',
   'lat_pulldown_neutral', 'row_v', 'row_straight', 'row_machine', 'shoulder_press', 'smith_squat', 'pullup', 'dips']);
@@ -706,6 +710,26 @@ const ID_MAP = {
 };
 
 let EXERCISE_METADATA = [];
+let exerciseExpansion = new Map();
+let energyEstimator;
+const exerciseDuration = key => exerciseExpansion.get(key)?.duration;
+const isTimedActivity = key => !!exerciseDuration(key);
+const targetUnit = key => exerciseDuration(key)?.unit ?? 'powt.';
+const energyNote = 'Szacowane aktywne kcal według 2024 Adult Compendium of Physical Activities (MET), masy ciała i czasu. Intensywność, tempo i nachylenie nie są mierzone — dla aktywności przyjęto reprezentatywne wartości. Dla serii na powtórzenia założono 40 s pracy; przerwy pominięto.';
+const energyWeight = () => body.at(-1)?.kg ?? generatorProfile()?.attributes?.weightKg ?? null;
+const exerciseEnergy = (exercise, weight, logged = false) => energyEstimator?.(exercise, weight, { logged, bodyweight: isBW(exercise.key) }) ?? null;
+const energyDisplay = kcal => kcal == null ? 'Uzupełnij masę ciała, aby zobaczyć szacunek.' : `≈ ${Math.round(kcal)} kcal`;
+const validEnergyWeight = weight => Number.isFinite(weight) && weight > 0;
+function exerciseEnergyList(exercises, weight, logged = false) {
+  if (!weight) return { total: null, rows: [] };
+  const values = new Map();
+  for (const exercise of exercises) {
+    const kcal = exerciseEnergy(exercise, weight, logged);
+    if (kcal != null) values.set(exercise.key, (values.get(exercise.key) ?? 0) + kcal);
+  }
+  const rows = [...values].map(([key, kcal]) => ({ name: nameOf(key), kcal }));
+  return { total: rows.reduce((sum, row) => sum + row.kcal, 0), rows };
+}
 let swapBusy = false;
 let sessionMutationBusy = false;
 let CATALOG = Object.assign({}, CATALOG_BASE);
@@ -861,7 +885,7 @@ async function savePlanChanges(nextPlans, options = {}) {
       const programDays = new Set((profile?.planPrograms?.programs || []).flatMap(program => program.dayPlanIds));
       const latestActive = latest.gymverse_active ? JSON.parse(latest.gymverse_active) : null;
       const latestDrafts = latest.gymverse_draft_v1 ? JSON.parse(latest.gymverse_draft_v1)?.items || [] : [];
-      const {readWorkingDrafts}=await import('./src/features/plans/program-drafts.js');
+      const {readWorkingDrafts}=await import('./src/features/plans/program-drafts.js?v=67');
       const programDraftDays=new Set(readWorkingDrafts(latest.gymverse_program_drafts_v1).items.filter(item=>item.draft.profileId===registry?.activeProfileId).flatMap(item=>item.draft.dayPlanIds));
       const latestHistory = latest.gymverse_history ? JSON.parse(latest.gymverse_history) : [];
       if(removed.some(plan=>programDraftDays.has(plan.id))){toast('Nie można usunąć dnia używanego w niezapisanym szkicu programu. Wznów edycję lub odrzuć szkic.');throw new Error('PLAN_DELETE_REFERENCED');}
@@ -946,14 +970,15 @@ function bodyAt(iso, measurements = body) {
   for (const b of measurements) { if (b.date <= k) v = b.kg; else break; }
   return v || measurements[0].kg;
 }
-const setLoad = (key, w, r, iso, bwSet, measurements) => ((bwSet ? bwSet.has(key) : isBW(key)) ? (bodyAt(iso, measurements) + w) : w) * r;
+const setLoad = (key, w, r, iso, bwSet, measurements) => exerciseDuration(key) ? 0 : ((bwSet ? bwSet.has(key) : isBW(key)) ? (bodyAt(iso, measurements) + w) : w) * r;
 /* Miara siły serii: szac. 1RM, a dla masy ciała: dodatkowe kg i powtórzenia. */
-const metric = (key, w, r) => isBW(key) ? w * 1000 + r : e1rm(w, r);
-const setStr = (key, w, r) => isBW(key) ? (w > 0 ? `+${fmt(w)} kg × ${r}` : `${r} powt.`) : `${fmt(w)}×${r}`;
+const metric = (key, w, r) => exerciseDuration(key) ? r : isBW(key) ? w * 1000 + r : e1rm(w, r);
+const setStr = (key, w, r) => exerciseDuration(key) ? `${r} ${targetUnit(key)}` : isBW(key) ? (w > 0 ? `+${fmt(w)} kg × ${r}` : `${r} powt.`) : `${fmt(w)}×${r}`;
+const strengthReps = details => details.reduce((sum, detail) => sum + (exerciseDuration(detail.exerciseId) ? 0 : detail.reps), 0);
 
 function recalcSession(s, bwSet = BW, measurements = body) {
   s.totalVolume = (s.details || []).reduce((a, d) => a + setLoad(d.exerciseId, d.weight, d.reps, s.date, bwSet, measurements), 0);
-  s.totalReps = (s.details || []).reduce((a, d) => a + d.reps, 0);
+  s.totalReps = strengthReps(s.details || []);
 }
 
 function normalizeSession(s, catalog = CATALOG, bwSet, strict = false, options = null) {
@@ -972,7 +997,10 @@ function normalizeSession(s, catalog = CATALOG, bwSet, strict = false, options =
       if (strict) throw importSeriesError();
       return;
     }
-    if (!isFinite(w) || !isFinite(r) || w < 0 || (w === 0 && !(bwSet ? bwSet.has(id) : isBW(id)) && !unmapped) || r <= 0 || (strict && ((!catalog[id] && !unmapped) || x.weight == null || x.weight === '' || x.reps == null || x.reps === ''))) {
+    const duration = exerciseDuration(id);
+    const invalidResult = duration ? w !== 0 || !Number.isInteger(r) || r < 1 || r > duration.max
+      : !isFinite(w) || !isFinite(r) || w < 0 || (w === 0 && !(bwSet ? bwSet.has(id) : isBW(id)) && !unmapped) || r <= 0;
+    if (invalidResult || (strict && ((!catalog[id] && !unmapped) || x.weight == null || x.weight === '' || x.reps == null || x.reps === ''))) {
       if (strict) throw importSeriesError();
       return;
     }
@@ -991,6 +1019,7 @@ function normalizeSession(s, catalog = CATALOG, bwSet, strict = false, options =
   const planTitle = String(s.planTitle || 'Trening').slice(0, 60);
   const plan = typeof s.planId === 'string' && s.planId ? getPlan(s.planId) : null;
   const out = { ...(typeof s.id === 'string' && s.id ? { id: s.id } : {}), date: d.toISOString(), planId: plan ? plan.id : (typeof s.planId === 'string' ? s.planId.slice(0, 40) : null), planTitle, totalVolume: 0, totalReps: 0, details };
+  if (typeof s.energyWeightKg === 'number' && Number.isFinite(s.energyWeightKg) && s.energyWeightKg > 0) out.energyWeightKg = s.energyWeightKg;
   if (Object.hasOwn(s,'sessionContext')) {
     if (strict && !HISTORY_HELPERS.validateSessionContext(s.sessionContext,out.planId)) throw importSeriesError();
     out.sessionContext = structuredClone(s.sessionContext);
@@ -1503,7 +1532,7 @@ async function switchActiveProfile(targetId) {
   if (!PROFILE_STATE || !targetId || targetId === PROFILE_STATE.activeProfileId) return;
   if(INTEGRITY_UNCERTAIN){renderProfilePicker();toast('Integralność danych jest niepewna. Przełączenie zablokowano.');return;}
   if($('profileFormDetails')?.open){$('profileSelect').value=PROFILE_STATE.activeProfileId;toast('Zapisz albo anuluj edycję profilu przed przełączeniem.');return;}
-  const { switchProfile } = await import('./src/features/profiles/profile-model.js');
+  const { switchProfile } = await import('./src/features/profiles/profile-model.js?v=67');
   const current = await STORE.exportSnapshot();
   delete current.gymverse_profiles_v1;
   const result = switchProfile(PROFILE_STATE, current, targetId);
@@ -1522,7 +1551,7 @@ function programDayCountLabel(count){return count===1?'1 dzień treningowy':coun
 function releasedThumbnail(exercise,className='exercise-thumbnail'){
   const state=exercisePresentationPilot;if(!exercise||!state.ready)return '';
   const asset=state.module.resolveExercisePresentation({registry:state.registry,exerciseId:exercise.key,variantId:exercise.variantId||'default',sex:state.sex||'male',enabled:true});
-  return asset.status==='released'&&asset.thumbnail?.path?`<img class="${className}" src="${esc(asset.thumbnail.path)}" alt="" loading="lazy" decoding="async" width="64" height="64">`:'';
+  return ['released','local-candidate'].includes(asset.status)&&asset.thumbnail?.path?`<img class="${className}" src="${esc(asset.thumbnail.path)}" alt="" loading="lazy" decoding="async" width="64" height="64">`:'';
 }
 function currentPlanArtwork(){
   const profile=currentProgramProfile(),programs=profile?.planPrograms?.programs||[];
@@ -1598,7 +1627,7 @@ function showProgramSelectedDay(id){
   $('programSelectedDay').hidden=false;
   const day=getPlan(id);if(!day)return;
   $('programPreviewBody').querySelectorAll('[data-act="programDay"]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.id===id)));
-  $('programSelectedDay').innerHTML=`<h2>Dzień ${program.dayPlanIds.indexOf(id)+1} — ${esc(day.title)}</h2><ol class="stage6-exercises">${day.exercises.map((e,index)=>{const variant=VARIANTS.find(v=>v.exerciseId===e.key&&v.variantId===e.variantId);return `<li><span class="stage6-number">${index+1}</span><div><strong>${esc(exName(e))}</strong><small>${esc(variantName(e))} · ${e.sets} serii · ${esc(e.target)} powt.</small><small>Przerwa ${restFor(e)} s</small></div></li>`;}).join('')||'<li>Ten dzień nie ma ćwiczeń.</li>'}</ol><button class="btn-primary" data-act="programStart" ${day.exercises.length?'':'disabled'}>Rozpocznij trening</button>`;
+  $('programSelectedDay').innerHTML=`<h2>Dzień ${program.dayPlanIds.indexOf(id)+1} — ${esc(day.title)}</h2><ol class="stage6-exercises">${day.exercises.map((e,index)=>{const variant=VARIANTS.find(v=>v.exerciseId===e.key&&v.variantId===e.variantId);return `<li><span class="stage6-number">${index+1}</span><div><strong>${esc(exName(e))}</strong><small>${esc(variantName(e))} · ${e.sets} serii · ${esc(e.target)} ${targetUnit(e.key)}</small><small>${energyDisplay(exerciseEnergy(e, energyWeight()))}</small>${isTimedActivity(e.key) ? '' : `<small>Przerwa ${restFor(e)} s</small>`}</div></li>`;}).join('')||'<li>Ten dzień nie ma ćwiczeń.</li>'}</ol><button class="btn-primary" data-act="programStart" ${day.exercises.length?'':'disabled'}>Rozpocznij trening</button>`;
 }
 function showStage6Preview(id) {
   const plan = getPlan(id); if (!plan) { toast('Nie znaleziono planu'); return; }
@@ -1606,7 +1635,7 @@ function showStage6Preview(id) {
     const variant = VARIANTS.find(item => item.exerciseId === exercise.key && item.variantId === exercise.variantId);
     const variantLabel = variant ? variantDisplayName(variant) : exercise.variantId && exercise.variantId !== 'default' ? exercise.variantId : 'Wersja podstawowa';
     const rest = restFor(exercise);
-    return `<li><span class="stage6-number">${index + 1}</span><div><strong>${esc(exName(exercise))}</strong><small>${esc(variantLabel)} · ${exercise.sets} serii · ${esc(exercise.target)} powt.</small><small>Przerwa ${Math.floor(rest / 60)}:${String(rest % 60).padStart(2,'0')}${exercise.restSeconds == null ? ' · według ustawień treningu' : ''}</small></div></li>`;
+    return `<li><span class="stage6-number">${index + 1}</span><div><strong>${esc(exName(exercise))}</strong><small>${esc(variantLabel)} · ${exercise.sets} serii · ${esc(exercise.target)} ${targetUnit(exercise.key)}</small><small>${energyDisplay(exerciseEnergy(exercise, energyWeight()))}</small>${isTimedActivity(exercise.key) ? '' : `<small>Przerwa ${Math.floor(rest / 60)}:${String(rest % 60).padStart(2,'0')}${exercise.restSeconds == null ? ' · według ustawień treningu' : ''}</small>`}</div></li>`;
   }).join('');
   $('stage6PreviewBody').innerHTML = `<p class="screen-eyebrow">PODGLĄD PLANU</p><h1 class="screen-title">${esc(plan.title)}</h1><p class="stage6-intro">${exerciseCountLabel(plan.exercises.length)}${plan.dayOfWeek ? ` · ${esc(DAY_LABELS[plan.dayOfWeek])}` : ''}</p><ol class="stage6-exercises">${exercises || '<li>Ten plan nie ma jeszcze ćwiczeń.</li>'}</ol><button class="btn-primary" data-act="stage6Start" data-id="${esc(plan.id)}" ${plan.exercises.length ? '' : 'disabled'}>Rozpocznij trening</button>`;
   const back = $('stage6PreviewBack');
@@ -1625,7 +1654,7 @@ function enterIntegrityUncertain(){
 }
 async function prepareIntegrityZip(){
   try{
-    const {createBackupV5,previewBackupV5,readLegacyInterpretations,readCustomMedia}=await import('./src/gv-data.js');const {backupProfiles}=await import('./src/features/backup/import-plan.js');
+    const {createBackupV5,previewBackupV5,readLegacyInterpretations,readCustomMedia}=await import('./src/gv-data.js?v=68');const {backupProfiles}=await import('./src/features/backup/import-plan.js?v=67');
     const raw=await STORE.exportSnapshot();const snapshot=Object.fromEntries(Object.entries(raw).map(([key,value])=>[key,JSON.parse(value)]));Object.assign(snapshot,backupSnapshotDefaults(snapshot));const registry=backupProfiles(snapshot);if(!registry)throw new Error('PROFILE_STATE_INVALID');snapshot.gymverse_profiles_v1=registry;
     const groups=await Promise.all(registry.profiles.map(async p=>({profileId:p.id,interpretations:await readLegacyInterpretations({profileId:p.id}),media:await readCustomMedia({profileId:p.id})})));const active=groups.find(g=>g.profileId===registry.activeProfileId);
     const validationOptions={strictExerciseCatalog:true,catalog:CATALOG,bodyweightExerciseIds:Array.from(BW),exerciseIdMap:ID_MAP};const archive=await createBackupV5(snapshot,{legacyInterpretations:active.interpretations,customMedia:active.media,profileAuxiliaries:groups.filter(g=>g!==active),validationOptions});await previewBackupV5(archive,validationOptions);
@@ -1674,7 +1703,7 @@ async function saveProgramAssignmentLocked(id){
 }
 async function refreshProgramView(){
   try{
-    const snapshot=await STORE.refreshSnapshot();const {readProfileState}=await import('./src/features/profiles/profile-model.js');const state=readProfileState(snapshot);
+    const snapshot=await STORE.refreshSnapshot();const {readProfileState}=await import('./src/features/profiles/profile-model.js?v=67');const state=readProfileState(snapshot);
     if(!state || state.activeProfileId!==PROFILE_STATE.activeProfileId){toast('Aktywny profil zmienił się w innym oknie. Wróć do treningu i zabezpiecz dane przed przeładowaniem.');return;}
     const nextPlans=snapshot.gymverse_plans?cleanPlans(JSON.parse(snapshot.gymverse_plans)):defaultPlans();
     if(active && JSON.stringify(nextPlans)!==JSON.stringify(PLANS)){toast('Plany zmieniły się w innym oknie. Najpierw zabezpiecz aktywny trening.');return;}
@@ -1826,6 +1855,20 @@ async function initializeExercisePresentation() {
     const validation = presentationModule.validateExercisePresentationRegistry(registry);
     if (!validation.valid) throw new Error('PRESENTATION_REGISTRY_INVALID');
     exercisePresentationPilot.registry = registry;
+    if (!exercisePresentationPilot.pilotMode) try {
+      const cardioModule = await import('./src/exercise/cardio-presentations.js');
+      const cardioResponse = await fetch(new URL('src/data/exercise-presentations/cardio-registry.json', document.baseURI));
+      if (!cardioResponse.ok) throw new Error('PRESENTATION_REGISTRY_UNAVAILABLE');
+      const cardioRegistry = await cardioResponse.json();
+      if (!cardioModule.validateCardioPresentations(cardioRegistry)) throw new Error('PRESENTATION_REGISTRY_INVALID');
+      const baseModule = presentationModule;
+      exercisePresentationPilot.module = { ...baseModule, resolveExercisePresentation: options => {
+        if (!options.enabled || (options.variantId && options.variantId !== 'default')) return baseModule.resolveExercisePresentation({...options, registry});
+        const candidate = cardioModule.resolveCardioPresentation(cardioRegistry, options.exerciseId, options.sex);
+        return candidate.status === 'legacy' ? baseModule.resolveExercisePresentation({...options, registry}) : candidate;
+      }};
+      exercisePresentationPilot.registry = { ...registry, records: [...registry.records, ...cardioRegistry.records] };
+    } catch (error) { console.warn('Nie udało się załadować prezentacji cardio:', error); }
     exercisePresentationPilot.ready = true;
   } catch (error) {
     exercisePresentationPilot.error = error?.message === 'PRESENTATION_REGISTRY_INVALID'
@@ -1919,7 +1962,7 @@ function renderExercisePresentation(exercise) {
   const resolved = state.module.resolveExercisePresentation({
     registry: state.registry, exerciseId: exercise.key, variantId: exercise.variantId || 'default', sex: state.sex, enabled: true
   });
-  if (resolved.status !== (state.pilotMode ? 'local-candidate' : 'released')) {
+  if (!['released', 'local-candidate'].includes(resolved.status)) {
     showExercisePresentationError('Nie można rozwiązać zasobu dla wybranej sylwetki. Nie użyto obrazu zastępczego.');
     return presentationContext;
   }
@@ -2087,6 +2130,7 @@ function updateActiveSetHighlight() {
 }
 
 function hintFor(e) {
+  if (exerciseDuration(e.key)) return '';
   const last = previousSetsFor(e).filter(Boolean);
   if (!last || !last.length) return '';
   const [lo, hi] = parseRange(e.target);
@@ -2111,7 +2155,7 @@ function hintFor(e) {
 }
 
 function warmupHint(e) {
-  if (active.step !== 0 || active.sets.some(s => s.step === 0) || isBW(e.key)) return '';
+  if (active.step !== 0 || active.sets.some(s => s.step === 0) || isBW(e.key) || exerciseDuration(e.key)) return '';
   const last = previousSetsFor(e);
   if (!last || !last.length) return '';
   const w = Math.max(...last.map(s => s.weight));
@@ -2127,7 +2171,10 @@ function renderStep() {
   const total = plan.exercises.length;
   const n = setsFor(active.step);
   const bw = isBW(e.key);
+  const timed = exerciseDuration(e.key);
+  const timedActivity = isTimedActivity(e.key);
   $('view-workout').dataset.bodyweight = String(bw);
+  $('view-workout').dataset.timed = String(!!timed);
   $('view-workout').dataset.planType = /^push/i.test(plan.title) ? 'push' : /^pull/i.test(plan.title) ? 'pull' : 'other';
 
   $('metaWorkoutName').textContent = plan.title;
@@ -2141,12 +2188,27 @@ function renderStep() {
   if(headingArt){const art=document.createElement('div');art.id='workoutHeadingArt';art.innerHTML=headingArt;$('currentExName').parentElement.append(art);}
   $('currentExVariant').textContent = variantName(e);
   $('swappedTag').hidden = !e.swapped;
-  $('currentExTarget').textContent = `${n} ${plSeries(n)} × ${e.target} powt.`;
+  $('currentExTarget').textContent = timedActivity && n === 1 ? `${e.target} ${targetUnit(e.key)}` : `${n} ${plSeries(n)} × ${e.target} ${targetUnit(e.key)}`;
+  const weight = energyWeight();
+  const performed = active.sets.filter(set => set.step === active.step);
+  const loggedEnergy = performed.length ? exerciseEnergyList(performed, weight, true).total : null;
+  const plannedEnergy = exerciseEnergy({ ...e, sets: n }, weight);
+  $('currentExEnergy').textContent = plannedEnergy == null ? energyDisplay(null)
+    : `Plan: ${energyDisplay(plannedEnergy)}${loggedEnergy == null ? '' : ` · zapisano: ${energyDisplay(loggedEnergy)}`}`;
+  $('currentExEnergy').title = energyNote;
   $('currentExHint').textContent = hintFor(e);
   $('currentExWarm').textContent = warmupHint(e);
-  $('currentExAlert').textContent = (!deloadActive() && !Object.hasOwn(e, 'variantId') && stagnation(e.key))
+  $('currentExAlert').textContent = (!timed && !deloadActive() && !Object.hasOwn(e, 'variantId') && stagnation(e.key))
     ? '⚠ Brak progresu od 3 treningów – spróbuj lżejszego ciężaru z większą liczbą powtórzeń albo dodatkowej serii.' : '';
   $('thWeight').textContent = bw ? 'Dodatk. kg' : 'Ciężar';
+  $('thWeight').hidden = !!timed;
+  $('thMeasure').textContent = timed ? `Czas (${timed.unit})` : 'Powt.';
+  $('btnPlates').hidden = !!timed;
+  if (timed) $('platesBox').hidden = true;
+  for (const button of document.querySelectorAll('[data-act="wstep"], [data-act="swapOpen"]')) button.hidden = !!timed;
+  for (const row of document.querySelectorAll('#view-workout .rir-row, #view-workout .exercise-rest-panel')) {
+    row.hidden = row.classList.contains('rir-row') ? !!timed : timedActivity;
+  }
 
   const presentationContext = renderExercisePresentation(e);
   const recognizedVariant = !e.variantId || validVariant(e.key, e.variantId);
@@ -2158,7 +2220,8 @@ function renderStep() {
   $('variantImageMissing').hidden = !missingVariantImage;
   if (missingVariantImage) $('legacyExerciseImageBox').hidden = true;
   const img = $('currentExImg');
-  if (!presentationContext && !missingVariantImage) {
+  if (exerciseExpansion.has(e.key)) $('legacyExerciseImageBox').hidden = true;
+  if (!presentationContext && !missingVariantImage && !exerciseExpansion.has(e.key)) {
     img.alt = sharedLegPressImage ? 'Ilustracja suwnicy wariantu podstawowego' : 'Ćwiczenie';
     const src = `img/${e.img}.jpg`;
     if (img.dataset.src !== src) {
@@ -2198,12 +2261,12 @@ function renderStep() {
     if (draft) hasDraft = true;
     const rowExercise = logged || e;
     const p = logged ? previousSetsFor(rowExercise)[i] : last[i];
-    const prev = p ? `${fmt(p.weight)} kg × ${p.reps}${p.otherPlan ? ' · inny plan' : ''}` : 'Brak danych';
+    const prev = p ? `${timed ? setStr(e.key, p.weight, p.reps) : `${fmt(p.weight)} kg × ${p.reps}`}${p.otherPlan ? ' · inny plan' : ''}` : 'Brak danych';
     html += `<tr class="set-row">
       <td>${i + 1}${logged && (logged.key !== e.key || (logged.variantId || 'default') !== (e.variantId || 'default')) ? `<small class="original-exercise">${esc(logged.name || nameOf(logged.key)) + (logged.variantId && logged.variantId !== 'default' ? ' · ' + esc(variantName(logged)) : '')}</small>` : ''}</td>
       <td class="prev-val" data-act="fillprev" data-i="${i}">${prev}</td>
-      <td><input class="input-cell" inputmode="decimal" enterkeyhint="next" autocomplete="off" id="weight_${i}" data-i="${i}" placeholder="0" value="${logged ? logged.weight : draft ? esc(draft.weight) : ''}" ${logged ? 'disabled' : ''} aria-label="${bw ? 'Dodatkowe kg' : 'Ciężar'}, seria ${i + 1}"></td>
-      <td><input class="input-cell" inputmode="numeric" enterkeyhint="done" autocomplete="off" id="reps_${i}" data-i="${i}" placeholder="0" value="${logged ? logged.reps : draft ? esc(draft.reps) : ''}" ${logged ? 'disabled' : ''} aria-label="Powtórzenia, seria ${i + 1}"></td>
+      <td ${timed ? 'hidden' : ''}><input class="input-cell" inputmode="decimal" enterkeyhint="next" autocomplete="off" id="weight_${i}" data-i="${i}" placeholder="0" value="${timed ? 0 : logged ? logged.weight : draft ? esc(draft.weight) : ''}" ${logged ? 'disabled' : ''} aria-label="${bw ? 'Dodatkowe kg' : 'Ciężar'}, seria ${i + 1}"></td>
+      <td><input class="input-cell" inputmode="numeric" enterkeyhint="done" autocomplete="off" id="reps_${i}" data-i="${i}" placeholder="0" value="${logged ? logged.reps : draft ? esc(draft.reps) : ''}" ${logged ? 'disabled' : ''} aria-label="${timed ? `Czas (${timed.unit})` : 'Powtórzenia'}, seria ${i + 1}"></td>
       <td><button class="btn-done ${logged ? 'completed' : ''}" id="btnDone_${i}" data-act="done" data-i="${i}" aria-label="${logged ? 'Seria ' + (i + 1) + ' zapisana' : 'Zapisz serię ' + (i + 1)}">${logged ? '✓' : 'Zrobione'}</button></td>
     </tr>`;
   }
@@ -2297,7 +2360,11 @@ function readRow(i) {
   const w = (rawW === '' && isBW(e.key)) ? 0 : num(rawW);
   return { w, r: num($('reps_' + i).value), key: e.key };
 }
-const validSet = (key, w, r) => isFinite(w) && w >= 0 && w <= 1000 && (w > 0 || isBW(key)) && Number.isInteger(r) && r > 0 && r <= 200;
+function validSet(key, w, r, bwSet = BW) {
+  const duration = exerciseDuration(key);
+  if (!Number.isInteger(r) || r < 1 || r > (duration?.max ?? 200)) return false;
+  return duration ? w === 0 : isFinite(w) && w >= 0 && w <= 1000 && (w > 0 || bwSet.has(key));
+}
 
 function validateRow(i) {
   const btn = $('btnDone_' + i);
@@ -2403,7 +2470,7 @@ async function onDone(i) {
     btn.setAttribute('aria-label', 'Zapisz serię ' + (i + 1));
     updateActiveSetHighlight();
     validateRow(i);
-    $('weight_' + i).focus();
+    $(exerciseDuration(exAt(active.step).key) ? 'reps_' + i : 'weight_' + i).focus();
     return false;
   }
   if (!btn.classList.contains('ready')) return false;
@@ -2418,7 +2485,7 @@ async function onDone(i) {
   } else {
     nextActive.sets.push({ id: createUuid(), step: nextActive.step, key: e.key, ...(e.variantId ? { variantId: e.variantId } : {}), name: e.name, setNumber: i + 1, weight: w, reps: r, date: new Date().toISOString() });
   }
-  if (!existing) {
+  if (!existing && !isTimedActivity(e.key)) {
     const target = nextUnfinished(nextActive);
     if (target) {
       const duration = restFor(e);
@@ -2456,7 +2523,7 @@ function focusNextRow() {
   const n = setsFor(active.step);
   for (let i = 0; i < n; i++) {
     const b = $('btnDone_' + i);
-    if (b && !b.classList.contains('completed')) { $('weight_' + i).focus(); return; }
+    if (b && !b.classList.contains('completed')) { $(exerciseDuration(exAt(active.step).key) ? 'reps_' + i : 'weight_' + i).focus(); return; }
   }
 }
 
@@ -2588,7 +2655,7 @@ function findRecords(sets) {
     history.forEach(h => (h.details || []).forEach(d => { if (d.exerciseId === k) prev = Math.max(prev, metric(k, d.weight, d.reps)); }));
     if (prev > 0 && cur[k] > prev + 0.05) {
       const best = sets.filter(s => s.key === k).sort((a, b) => metric(k, b.weight, b.reps) - metric(k, a.weight, a.reps))[0];
-      out.push({ name: nameOf(k), val: isBW(k) ? setStr(k, best.weight, best.reps) : `${fmt(cur[k])} kg` });
+      out.push({ name: nameOf(k), val: isBW(k) || exerciseDuration(k) ? setStr(k, best.weight, best.reps) : `${fmt(cur[k])} kg` });
     }
   });
   return out;
@@ -2618,7 +2685,9 @@ async function finishWorkout(fromNext) {
     exerciseId: s.key, ...(s.variantId ? { variantId: s.variantId } : {}), exerciseName: s.name, setNumber: s.setNumber, weight: s.weight, reps: s.reps, date: s.date, ...(Number.isInteger(s.rir) ? { rir: s.rir } : {})
   }));
   const totalVolume = details.reduce((a, d) => a + setLoad(d.exerciseId, d.weight, d.reps, nowIso), 0);
-  const totalReps = details.reduce((a, d) => a + d.reps, 0);
+  const totalReps = strengthReps(details);
+  const energyWeightKg = energyWeight();
+  const trainingEnergy = exerciseEnergyList(active.sets, energyWeightKg, true);
   const durationMin = Math.max(1, Math.round((Date.now() - active.startedAt) / 60000));
 
   const rir = {};
@@ -2630,7 +2699,8 @@ async function finishWorkout(fromNext) {
   });
 
   const prevSame = history.filter(h => h.planId === plan.id).sort(byDate).pop();
-  const entry = { id: active.id || createUuid(), date: nowIso, planId: plan.id, planTitle: plan.title, totalVolume, totalReps, durationMin, details };
+  const entry = { id: active.id || createUuid(), date: nowIso, planId: plan.id, planTitle: plan.title, totalVolume, totalReps, durationMin, details,
+    ...(validEnergyWeight(energyWeightKg) ? { energyWeightKg } : {}) };
   if (Object.hasOwn(active,'sessionContext')) entry.sessionContext=structuredClone(active.sessionContext);
   if (Object.keys(rir).length) entry.rir = rir;
   if (Array.isArray(active.rirArchive) && active.rirArchive.length) entry.rirArchive = active.rirArchive;
@@ -2694,6 +2764,10 @@ async function finishWorkout(fromNext) {
   $('sumVolume').textContent = `${fmt(totalVolume)} kg`;
   $('sumReps').textContent = totalReps;
   $('sumTime').textContent = `${durationMin} min`;
+  $('sumEnergy').textContent = trainingEnergy.total == null ? '—' : energyDisplay(trainingEnergy.total);
+  $('sumEnergyDetails').innerHTML = trainingEnergy.total == null
+    ? `<p class="small muted">${energyDisplay(null)}</p>`
+    : `<details class="data-box"><summary>Szacowane kalorie według ćwiczeń</summary><ul>${trainingEnergy.rows.map(row => `<li>${esc(row.name)} · ${energyDisplay(row.kcal)}</li>`).join('')}</ul><p class="small muted">${energyNote}</p></details>`;
   $('summaryDate').textContent = dateStr;
   const humorText = humor(totalVolume);
   $('humorText').textContent = humorText;
@@ -2722,7 +2796,7 @@ async function finishWorkout(fromNext) {
     ? `<div class="compare-box">💾 Masz ${history.length} zapisanych treningów${days === null ? ' i żadnej kopii zapasowej' : ` (ostatnia kopia: ${days} dni temu)`}. Zrób kopię, żeby ich nie stracić.<button class="btn-secondary" data-act="export">Zapisz kopię teraz</button></div>`
     : '';
 
-  lastSummary = { title: plan.title, dateStr, vol: totalVolume, reps: totalReps, min: durationMin, records, cmpPlain, weekLine, humor: humorText };
+  lastSummary = { title: plan.title, dateStr, vol: totalVolume, reps: totalReps, min: durationMin, kcal: trainingEnergy.total, records, cmpPlain, weekLine, humor: humorText };
   switchView('view-summary');
 }
 
@@ -2798,6 +2872,7 @@ function shareSummary() {
   g.textAlign = 'left';
   let y = 700;
   g.font = '600 40px -apple-system, sans-serif';
+  if (S.kcal != null) { g.fillStyle = ink; y = wrapText(g, `Szac. aktywne kalorie · ${energyDisplay(S.kcal)}`, 90, y, 900, 54) + 10; }
   if (S.cmpPlain) { g.fillStyle = ink; y = wrapText(g, S.cmpPlain, 90, y, 900, 54) + 10; }
   g.fillStyle = ink; y = wrapText(g, S.weekLine, 90, y, 900, 54) + 10;
   if (S.records.length) {
@@ -3127,6 +3202,7 @@ function initChartsSelect() {
 function updateCharts() {
   const key = $('chartExerciseSelect').value;
   const bw = isBW(key);
+  const duration = exerciseDuration(key);
   const variant=$('chartVariantSelect').value;
   const lim = RANGE_MS[chartRange] ? Date.now() - RANGE_MS[chartRange] : 0;
   const rows = [];
@@ -3138,17 +3214,25 @@ function updateCharts() {
     rows.push({
       sessionIndex:history.indexOf(s),reps:Math.max(...sets.map(x=>x.reps)),weight:Math.max(...sets.map(x=>x.weight)),
       label: d.toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' }),
-      a: bw ? Math.max(...sets.map(x => x.reps)) : Math.max(...sets.map(x => x.weight)),
+      a: duration ? sets.reduce((sum, set) => sum + set.reps, 0) : bw ? Math.max(...sets.map(x => x.reps)) : Math.max(...sets.map(x => x.weight)),
       b: bw ? Math.max(...sets.map(x => x.weight)) : Math.max(...sets.map(x => e1rm(x.weight, x.reps))),
       v: sets.reduce((acc, x) => acc + setLoad(key, x.weight, x.reps, s.date), 0)
     });
   });
-  $('chTitleW').textContent = bw ? 'Maksymalna liczba powtórzeń w serii' : 'Maksymalny ciężar (kg)';
+  for (const id of ['chartE', 'chartV', 'chartR']) $(id).closest('.chart-container').hidden = !!duration;
+  $('progressionReview').hidden = !!duration;
+  $('chTitleW').textContent = duration ? `Czas ćwiczenia w treningu (${duration.unit})` : bw ? 'Maksymalna liczba powtórzeń w serii' : 'Maksymalny ciężar (kg)';
   $('chTitleE').textContent = bw ? 'Dodatkowe obciążenie (kg)' : 'Szacowane 1RM – najlepsza seria (kg)';
   $('chTitleV').textContent = bw ? 'Tonaż z wagą ciała (kg)' : 'Tonaż ćwiczenia w treningu (kg)';
   const labels = rows.map(r => r.label);
   const chartColors = getComputedStyle(document.documentElement);
   drawChart('chartW', labels, rows.map(r => r.a), chartColors.getPropertyValue('--accent-fill').trim());
+  if (duration) {
+    $('chartReadings').innerHTML = '<h3>Zapisany czas</h3>' + (rows.length
+      ? rows.map(r => `<button class="chart-reading btn-secondary" data-act="historySession" data-i="${r.sessionIndex}"><strong>${esc(r.label)}</strong><span>${r.a} ${duration.unit}</span></button>`).join('')
+      : '<p>Brak zapisanych wyników dla tego wyboru.</p>');
+    return;
+  }
   drawChart('chartE', labels, rows.map(r => r.b), chartColors.getPropertyValue('--pull').trim());
   drawChart('chartV', labels, rows.map(r => r.v), chartColors.getPropertyValue('--push').trim());
   drawChart('chartR',labels,rows.map(r=>r.reps),chartColors.getPropertyValue('--accent-fill').trim());
@@ -3248,7 +3332,7 @@ function renderStats() {
   const groups = {};
   history.forEach(s => {
     const d = new Date(s.date);
-    if (d >= ws) (s.details || []).forEach(x => { const g = GROUP[x.exerciseId] || 'Inne'; groups[g] = (groups[g] || 0) + 1; });
+    if (d >= ws) (s.details || []).forEach(x => { if (isTimedActivity(x.exerciseId)) return; const g = GROUP[x.exerciseId] || 'Inne'; groups[g] = (groups[g] || 0) + 1; });
   });
   const shown = MAIN_GROUPS.concat(Object.keys(groups).filter(g => !MAIN_GROUPS.includes(g)));
   const scale = Math.max(goal.max * 1.25, ...shown.map(g => groups[g] || 0), 1);
@@ -3268,8 +3352,8 @@ function renderStats() {
   $('recordsList').innerHTML = keys.length
     ? keys.map(k => {
         const b = best[k];
-        const main = isBW(k) ? setStr(k, b.w, b.r) : `${fmt(b.v)} kg`;
-        const sub = isBW(k) ? '' : `${fmt(b.w)} kg × ${b.r} · `;
+        const main = isBW(k) || exerciseDuration(k) ? setStr(k, b.w, b.r) : `${fmt(b.v)} kg`;
+        const sub = isBW(k) || exerciseDuration(k) ? '' : `${fmt(b.w)} kg × ${b.r} · `;
         return `<div class="rec-row"><div class="n">${esc(nameOf(k))}</div><div class="v">${esc(main)}<small>${sub}${new Date(b.date).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short', year: '2-digit' })}</small></div></div>`;
       }).join('')
     : '<p class="muted small">Rekordy pojawią się po pierwszym zapisanym treningu.</p>';
@@ -3338,6 +3422,7 @@ async function delLastBody() {
 
 /* ================== HISTORIA (z edycją) ================== */
 function parseSetInput(txt, key) {
+  if (exerciseDuration(key)) return /^\s*\d+\s*$/.test(txt) ? { w: 0, r: Number(txt) } : null;
   let m = String(txt).match(/^\s*(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+)\s*$/i);
   if (m) return { w: parseFloat(m[1].replace(',', '.')), r: parseInt(m[2], 10) };
   m = String(txt).match(/^\s*(\d+)\s*$/);
@@ -3444,7 +3529,9 @@ function renderHistory() {
       const rv = specificRir === undefined && valueRir !== undefined ? ` <small>· zapas ${valueRir === 3 ? '3+' : valueRir}</small>` : '';
       const chips = g.items.sort((a, b) => a.d.setNumber - b.d.setNumber).map(x =>
         `<button class="set-chip" data-act="histEditSet" data-i="${i}" data-d="${x.idx}">${esc(setStr(g.exerciseId, x.d.weight, x.d.reps))}${Number.isInteger(x.d.rir)?` · RIR ${x.d.rir===3?'3+':x.d.rir}`:''}</button>`).join('');
-      return `<div class="hist-ex"><b>${esc(g.name)} · ${esc(g.variant)}${g.unmapped ? ' · wymaga mapowania' : ''}${rv}</b>${g.items.length?'':'<small>Brak zapisanych serii — ćwiczenie z obecnego planu.</small>'}${chips}<button class="set-chip add" data-act="histAddSet" data-i="${i}" data-k="${esc(g.exerciseId)}" data-v="${esc(g.variantId || '')}">+ seria</button></div>`;
+      const kcal = g.items.length && validEnergyWeight(s.energyWeightKg)
+        ? exerciseEnergyList(g.items.map(({ d }) => ({ key: d.exerciseId, reps: d.reps })), s.energyWeightKg, true).total : null;
+      return `<div class="hist-ex"><b>${esc(g.name)} · ${esc(g.variant)}${g.unmapped ? ' · wymaga mapowania' : ''}${rv}</b>${kcal == null ? '' : `<small title="${energyNote}">${energyDisplay(kcal)}</small>`}${g.items.length?'':'<small>Brak zapisanych serii – ćwiczenie z obecnego planu.</small>'}${chips}<button class="set-chip add" data-act="histAddSet" data-i="${i}" data-k="${esc(g.exerciseId)}" data-v="${esc(g.variantId || '')}">${exerciseDuration(g.exerciseId) ? '+ czas' : '+ seria'}</button></div>`;
     }).join('');
     const open = histOpen.has(i) || !!histFilterDay;
     return `<div class="hist-card" data-session-id="${esc(s.id||'')}" data-plan-id="${esc(s.planId||'')}">
@@ -3453,7 +3540,7 @@ function renderHistory() {
         <div class="hist-stats">Objętość: ${fmt(s.totalVolume)} kg<br>${s.totalReps} powt.</div>
       </div>
       <div class="hist-body" id="hist_${i}" ${open ? '' : 'hidden'}>
-        <p class="muted small" style="padding:8px 0">Serie: kg × powtórzenia. Dotknij serii, aby ją poprawić lub usunąć.</p>
+        <p class="muted small" style="padding:8px 0">Dotknij wyniku, aby go poprawić lub usunąć.</p>
         ${det || '<p class="muted small" style="padding:8px 0">Brak ćwiczeń – dodaj serie poniżej.</p>'}
         <button class="btn-link danger" data-act="histDelete" data-i="${i}">Usuń ten trening</button></div>
     </div>`;
@@ -3464,7 +3551,8 @@ async function histEditSet(i, dIdx) {
   const s = history[i];
   const d = s && s.details[dIdx];
   if (!d) return;
-  const txt = prompt(`${EXERCISE_NAMES_EN[d.exerciseId] || d.exerciseName}\nCiężar × powtórzenia (np. 80x8${isBW(d.exerciseId) ? ' lub samo 8' : ''}).\nWpisz „usuń", aby skasować serię.`, `${d.weight}x${d.reps}`);
+  const duration = exerciseDuration(d.exerciseId);
+  const txt = duration ? prompt(`Czas (${duration.unit}). Wpisz „usuń”, aby skasować wpis.`, String(d.reps)) : prompt(`${EXERCISE_NAMES_EN[d.exerciseId] || d.exerciseName}\nCiężar × powtórzenia (np. 80x8${isBW(d.exerciseId) ? ' lub samo 8' : ''}).\nWpisz „usuń", aby skasować serię.`, `${d.weight}x${d.reps}`);
   if (txt === null) return;
   const nextHistory = JSON.parse(JSON.stringify(history));
   const nextSession = nextHistory[i];
@@ -3474,13 +3562,13 @@ async function histEditSet(i, dIdx) {
     nextSession.details.splice(dIdx, 1);
   } else {
     const p = parseSetInput(txt, d.exerciseId);
-    if (!p || !validSet(d.exerciseId, p.w, p.r)) { toast('Nieprawidłowy zapis – użyj formatu 80x8'); return; }
+    if (!p || !validSet(d.exerciseId, p.w, p.r)) { toast(duration ? `Podaj czas od 1 do ${duration.max} ${duration.unit}.` : 'Nieprawidłowy zapis – użyj formatu 80x8'); return; }
     nextDetail.weight = p.w; nextDetail.reps = p.r;
   }
   recalcSession(nextSession);
   const message = /^\s*(usu[nń]|del|delete)\s*$/i.test(txt)
     ? `Usunięcie serii ${EXERCISE_NAMES_EN[d.exerciseId] || d.exerciseName}`
-    : `Zmiana serii ${EXERCISE_NAMES_EN[d.exerciseId] || d.exerciseName} na ${parseSetInput(txt, d.exerciseId).w}×${parseSetInput(txt, d.exerciseId).r}`;
+    : `Zmiana wyniku ${nameOf(d.exerciseId)} na ${setStr(d.exerciseId, nextDetail.weight, nextDetail.reps)}`;
   if (!await commitHistoryChanges(nextHistory, message)) return;
   histOpen.add(i);
   renderHistory();
@@ -3490,16 +3578,17 @@ async function histAddSet(i, key, variantId) {
   const s = history[i];
   if (!s) return;
   const ls = (lastSets[key] || [])[0];
-  const txt = prompt(`${nameOf(key)}\nNowa seria: ciężar × powtórzenia (np. 80x8${isBW(key) ? ' lub samo 8' : ''}).`, ls ? `${ls.weight}x${ls.reps}` : '');
+  const duration = exerciseDuration(key);
+  const txt = duration ? prompt(`Czas (${duration.unit})`, ls ? String(ls.reps) : '') : prompt(`${nameOf(key)}\nNowa seria: ciężar × powtórzenia (np. 80x8${isBW(key) ? ' lub samo 8' : ''}).`, ls ? `${ls.weight}x${ls.reps}` : '');
   if (txt === null || !txt.trim()) return;
   const p = parseSetInput(txt, key);
-  if (!p || !validSet(key, p.w, p.r)) { toast('Nieprawidłowy zapis – użyj formatu 80x8'); return; }
+  if (!p || !validSet(key, p.w, p.r)) { toast(duration ? `Podaj czas od 1 do ${duration.max} ${duration.unit}.` : 'Nieprawidłowy zapis – użyj formatu 80x8'); return; }
   const nextHistory = JSON.parse(JSON.stringify(history));
   const nextSession = nextHistory[i];
   const same = nextSession.details.filter(d => d.exerciseId === key && (d.variantId || '') === (variantId || ''));
   nextSession.details.push({ id: createUuid(), exerciseId: key, ...(variantId ? { variantId } : {}), exerciseName: nameOf(key), setNumber: same.reduce((a, d) => Math.max(a, d.setNumber), 0) + 1, weight: p.w, reps: p.r, date: s.date });
   recalcSession(nextSession);
-  if (!await commitHistoryChanges(nextHistory, `Nowa seria ${nameOf(key)} ${p.w}×${p.r}`)) return;
+  if (!await commitHistoryChanges(nextHistory, `Nowy wynik ${nameOf(key)} ${setStr(key, p.w, p.r)}`)) return;
   histOpen.add(i);
   renderHistory();
 }
@@ -3530,7 +3619,8 @@ async function histDelete(index) {
 }
 
 /* ================== EDYTOR PLANÓW ================== */
-const GENERATOR_GROUP_OPTIONS = [['chest','Klatka piersiowa'],['back','Plecy'],['quads','Czworogłowe uda'],['hamstrings','Dwugłowe uda'],['glutes','Pośladki'],['shoulders','Barki'],['biceps','Biceps'],['triceps','Triceps']];
+const GENERATOR_GROUP_OPTIONS = [['chest','Klatka piersiowa'],['back','Plecy'],['quads','Czworogłowe uda'],['hamstrings','Dwugłowe uda'],['glutes','Pośladki'],['shoulders','Barki'],['biceps','Biceps'],['triceps','Triceps'],['calves','Łydki'],['core','Tułów (core)']];
+const generatorDefaultFocus = () => GENERATOR_GROUP_OPTIONS.slice(0, -2).map(([key]) => key);
 const GENERATOR_DAY_OPTIONS = [['mon','Poniedziałek'],['tue','Wtorek'],['wed','Środa'],['thu','Czwartek'],['fri','Piątek'],['sat','Sobota'],['sun','Niedziela']];
 const GENERATOR_EQUIPMENT_OPTIONS = [['bodyweight','Masa ciała'],['dumbbells','Hantle'],['barbell','Sztanga'],['bench','Ławka'],['cables','Wyciągi'],['machines','Maszyny'],['bands','Gumy'],['pullup_bar','Drążek'],['dip_bars','Poręcze']];
 const GENERATOR_RESTRICTION_OPTIONS = [['overhead_press','Wyciskanie nad głową'],['deep_knee_flexion','Głębokie ugięcie kolana'],['hip_hinge','Zawias biodrowy'],['floor_exercises','Ćwiczenia na podłodze']];
@@ -3541,7 +3631,7 @@ const GENERATOR_SPLIT_OPTIONS = [['auto','Dobierz za mnie'],['full_body','FBW ·
 function generatorProfile() { return PROFILE_STATE?.profiles.find(profile => profile.id === PROFILE_STATE.activeProfileId) || null; }
 function newGeneratorDraft() {
   const attributes = generatorProfile()?.attributes || {};
-  return { open: false, step: 1, goal: GENERATOR_GOAL_OPTIONS.some(([id])=>id===attributes.trainingGoal)?attributes.trainingGoal:'hypertrophy', targetWeight: '', daysPerWeek: 3, scheduleDays: [], sessionMinutes: 45, sessionMode: '45', split: 'auto', customSplitFocus: [], balanced: true, focus: GENERATOR_GROUP_OPTIONS.map(([key]) => key), equipment: [...(attributes.equipment || [])], favorites: [], exclusions: [], movementExclusions: (attributes.restrictions || []).filter(id => GENERATOR_RESTRICTION_OPTIONS.some(([key]) => key === id)), historyChoice: 'no', experience: attributes.experience || '', returnAfterBreak: attributes.returnAfterBreak === true };
+  return { open: false, step: 1, goal: GENERATOR_GOAL_OPTIONS.some(([id])=>id===attributes.trainingGoal)?attributes.trainingGoal:'hypertrophy', targetWeight: '', daysPerWeek: 3, scheduleDays: [], sessionMinutes: 45, sessionMode: '45', split: 'auto', customSplitFocus: [], balanced: true, focus: generatorDefaultFocus(), cardioId: '', cardioMinutes: 10, equipment: [...(attributes.equipment || [])], favorites: [], exclusions: [], movementExclusions: (attributes.restrictions || []).filter(id => GENERATOR_RESTRICTION_OPTIONS.some(([key]) => key === id)), historyChoice: 'no', experience: attributes.experience || '', returnAfterBreak: attributes.returnAfterBreak === true };
 }
 function ensureGeneratorDraft() { if (!GENERATOR_WIZARD) GENERATOR_WIZARD = newGeneratorDraft(); return GENERATOR_WIZARD; }
 function generatorSelected(id) { return Array.from($(id)?.selectedOptions || [], option => option.value); }
@@ -3579,6 +3669,9 @@ function captureGeneratorStep() {
     ensureCustomSplitDraft(state);
   } else if (state.step === 3) {
     state.equipment = generatorChecked('generatorEquipment');
+    state.cardioId = $('generatorCardio').value;
+    state.cardioMinutes = state.cardioId ? Number($('generatorCardioMinutes').value) : 10;
+    if (state.cardioId && (!Number.isInteger(state.cardioMinutes) || state.cardioMinutes < 1 || state.cardioMinutes > state.sessionMinutes - 10)) throw new Error(`Wybierz od 1 do ${state.sessionMinutes - 10} minut cardio, aby zostawić czas na ćwiczenia siłowe.`);
     state.movementExclusions = generatorChecked('generatorMovementExclusions');
     if (!state.equipment.length) throw new Error('Wybierz dostępny sprzęt z ustawień aktywnego profilu.');
     state.split = $('generatorSplit').value;
@@ -3588,7 +3681,7 @@ function captureGeneratorStep() {
     }
     if ((state.split === 'push_pull_legs' && state.daysPerWeek < 3) || (['push_pull', 'upper_lower'].includes(state.split) && state.daysPerWeek < 2) || (state.split === 'full_body' && state.daysPerWeek > 4)) throw new Error('Ten podział nie pasuje do wybranej liczby dni. Zmień układ albo liczbę treningów.');
     state.balanced = $('generatorBalanced').checked;
-    state.focus = state.balanced ? GENERATOR_GROUP_OPTIONS.map(([key]) => key) : generatorChecked('generatorFocus');
+    state.focus = state.balanced ? generatorDefaultFocus() : generatorChecked('generatorFocus');
     if (!state.focus.length) throw new Error('Wybierz co najmniej jedną partię priorytetową.');
     state.favorites = generatorSelected('generatorFavorites'); state.exclusions = generatorSelected('generatorExclusions'); state.movementExclusions = generatorChecked('generatorMovementExclusions');
     state.historyChoice = $('generatorHistoryChoice').value;
@@ -3602,7 +3695,7 @@ function renderGeneratorReview(state) {
   const gear = state.equipment.map(key => equipment.get(key) || key).join(', ') || 'brak';
   const restrictions = new Map(GENERATOR_RESTRICTION_OPTIONS);
   const limits = [...new Set([...(generatorProfile()?.attributes?.restrictions || []), ...state.movementExclusions])].map(key => restrictions.get(key) || key).join(', ') || 'brak';
-  return `<section id="generatorReview" class="data-box"><h3>Twój plan</h3><p><strong>Cel:</strong> ${esc(goal)}</p><p><strong>Treningi:</strong> ${state.daysPerWeek} dni w tygodniu · około ${state.sessionMinutes} min</p><p><strong>Sprzęt:</strong> ${esc(gear)}</p><p><strong>Ograniczenia:</strong> ${esc(limits)}</p><p class="small muted">Możesz zmienić odpowiedzi albo wygenerować plan ponownie.</p><button class="btn-secondary" data-act="generatorGoStep" data-step="1">Zmień odpowiedzi</button></section>`;
+  return `<section id="generatorReview" class="data-box"><h3>Twój plan</h3><p><strong>Cel:</strong> ${esc(goal)}</p><p><strong>Treningi:</strong> ${state.daysPerWeek} dni w tygodniu · około ${state.sessionMinutes} min</p><p><strong>Sprzęt:</strong> ${esc(gear)}</p><p><strong>Ograniczenia:</strong> ${esc(limits)}</p>${state.cardioId ? `<p><strong>Cardio:</strong> ${esc(nameOf(state.cardioId))} · ${state.cardioMinutes} min na trening</p>` : ''}<p class="small muted">Możesz zmienić odpowiedzi albo wygenerować plan ponownie.</p><button class="btn-secondary" data-act="generatorGoStep" data-step="1">Zmień odpowiedzi</button></section>`;
 }
 
 function renderGeneratorWizard() {
@@ -3610,11 +3703,13 @@ function renderGeneratorWizard() {
   const days=GENERATOR_DAY_OPTIONS.map(([key,label])=>`<label class="pe-check"><input type="checkbox" name="generatorSchedule" value="${key}" ${state.scheduleDays.includes(key)?'checked':state.scheduleDays.length>=state.daysPerWeek?'disabled':''}>${label}</label>`).join('');
   const equipment=GENERATOR_EQUIPMENT_OPTIONS.filter(([key])=>generatorProfile()?.attributes?.equipment?.includes(key)).map(([key,label])=>`<label class="pe-check"><input type="checkbox" name="generatorEquipment" value="${key}" ${state.equipment.includes(key)?'checked':''}>${label}</label>`).join('');
   const movement=GENERATOR_RESTRICTION_OPTIONS.map(([key,label])=>`<label class="pe-check"><input type="checkbox" name="generatorMovementExclusions" value="${key}" ${state.movementExclusions.includes(key)?'checked':''}>${label}</label>`).join('');
-  const groups=GENERATOR_GROUP_OPTIONS.map(([key,label])=>`<label class="pe-check"><input type="checkbox" name="generatorFocus" value="${key}" ${state.focus.includes(key)?'checked':''} ${state.balanced?'disabled':''}>${label}</label>`).join('');
+  const groups=GENERATOR_GROUP_OPTIONS.map(([key,label])=>`<label class="pe-check"><input type="checkbox" name="generatorFocus" value="${key}" ${state.balanced || state.focus.includes(key)?'checked':''} ${state.balanced?'disabled':''}>${label}</label>`).join('');
+  const cardioOptions = [...exerciseExpansion.values()].filter(item => item.group === 'Cardio').map(item => [item.id, item.name]);
+  const cardioFields = `<fieldset><legend>Cardio (opcjonalnie)</legend><label for="generatorCardio">Aktywność na koniec każdego treningu</label><select id="generatorCardio" class="select-custom">${generatorOptions([['', 'Bez cardio'], ...cardioOptions], state.cardioId || '')}</select><label for="generatorCardioMinutes">Minuty cardio na trening</label><input id="generatorCardioMinutes" class="select-custom" type="number" min="1" max="${state.sessionMinutes - 10}" step="1" value="${esc(state.cardioMinutes ?? 10)}"></fieldset>`;
   let content='';
   if(state.step===1)content=`<label for="generatorGoal">Jaki jest Twój główny cel?</label><select id="generatorGoal" class="select-custom">${generatorOptions(GENERATOR_GOAL_OPTIONS,state.goal)}</select><div id="generatorTargetWeightField" ${state.goal==='fat_loss'?'':'hidden'}><label for="generatorTargetWeight">Docelowa masa (opcjonalnie)</label><input id="generatorTargetWeight" class="select-custom" type="number" min="20" max="400" step="0.1" value="${esc(state.targetWeight)}" placeholder="np. 70"><small class="muted">To notatka, nie prognoza tempa zmian.</small></div>`;
   else if(state.step===2)content=`<h3 id="generatorDaysLabel">Ile dni w tygodniu chcesz trenować?</h3><div class="day-stepper" role="group" aria-labelledby="generatorDaysLabel"><button class="btn-secondary" data-act="generatorDaysMinus" aria-label="Mniej dni" ${state.daysPerWeek===1?'disabled':''}>−</button><output id="generatorDays" aria-live="polite">${state.daysPerWeek} ${state.daysPerWeek===1?'dzień':'dni'}</output><button class="btn-secondary" data-act="generatorDaysPlus" aria-label="Więcej dni" ${state.daysPerWeek===6?'disabled':''}>+</button></div><fieldset class="generator-schedule"><legend>Stałe dni (opcjonalnie)</legend><p class="small muted">Zaznacz dokładnie tyle dni, ile treningów, albo pozostaw grafik elastyczny.</p><div class="schedule-options">${days}</div></fieldset><label for="generatorMinutesPreset">Ile czasu masz na trening?</label><select id="generatorMinutesPreset" class="select-custom">${[['30','30 minut'],['45','45 minut'],['60','60 minut'],['75','75 minut'],['90','90 minut'],['custom','Własna wartość']].map(([value,label])=>`<option value="${value}" ${state.sessionMode===value?'selected':''}>${label}</option>`).join('')}</select>${state.sessionMode==='custom'?`<label for="generatorMinutesCustom">Minuty (20–120)</label><input id="generatorMinutesCustom" class="select-custom" type="number" min="20" max="120" step="1" value="${state.sessionMinutes}">`:''}`;
-  else if(state.step===3)content=`<fieldset><legend>Dostępny sprzęt z aktywnego profilu</legend><p class="small muted">Możesz zawęzić sprzęt tylko dla tej propozycji. Profil nie zostanie zmieniony.</p>${equipment||'<p class="small">Uzupełnij sprzęt w profilu przed generowaniem planu.</p>'}</fieldset><fieldset><legend>Ograniczenia ruchowe</legend>${movement}</fieldset><details class="generator-advanced"><summary>Preferencje dodatkowe</summary><label for="generatorSplit">Rodzaj treningu</label><select id="generatorSplit" class="select-custom">${generatorOptions(GENERATOR_SPLIT_OPTIONS,state.split)}</select>${state.split==='custom'?Array.from({length:state.daysPerWeek},(_,day)=>`<label>Dzień ${day+1}<select class="select-custom" name="generatorCustomFocus" data-day="${day}" multiple size="${Math.min(5,GENERATOR_GROUP_OPTIONS.length)}">${GENERATOR_GROUP_OPTIONS.map(([key,label])=>`<option value="${key}" ${state.customSplitFocus[day]?.includes(key)?'selected':''}>${label}</option>`).join('')}</select></label>`).join(''):''}<fieldset><legend>Priorytet partii</legend><label class="pe-check"><input type="checkbox" id="generatorBalanced" ${state.balanced?'checked':''}>Równomiernie dla całego ciała</label>${groups}</fieldset><label for="generatorFavorites">Ulubione ćwiczenia</label><select id="generatorFavorites" class="select-custom" multiple size="4">${Object.keys(CATALOG_BASE).map(id=>`<option value="${esc(id)}" ${state.favorites.includes(id)?'selected':''}>${esc(EXERCISE_NAMES_EN[id]||CATALOG_BASE[id]||id)}</option>`).join('')}</select><label for="generatorExclusions">Wykluczone ćwiczenia</label><select id="generatorExclusions" class="select-custom" multiple size="4">${Object.keys(CATALOG_BASE).map(id=>`<option value="${esc(id)}" ${state.exclusions.includes(id)?'selected':''}>${esc(EXERCISE_NAMES_EN[id]||CATALOG_BASE[id]||id)}</option>`).join('')}</select><label for="generatorHistoryChoice">Uwzględnij historię</label><select id="generatorHistoryChoice" class="select-custom"><option value="no" ${state.historyChoice==='no'?'selected':''}>Nie</option><option value="yes" ${state.historyChoice==='yes'?'selected':''} ${history.length?'':'disabled'}>Tak — preferuj znane ćwiczenia</option><option value="no_history" ${state.historyChoice==='no_history'?'selected':''} ${history.length?'disabled':''}>Brak historii</option></select><label for="generatorExperience">Doświadczenie</label><select id="generatorExperience" class="select-custom"><option value="">Nie podano</option>${generatorOptions(GENERATOR_EXPERIENCE_OPTIONS,state.experience)}</select><label class="pe-check"><input type="checkbox" id="generatorReturnAfterBreak" ${state.returnAfterBreak?'checked':''}>Wracam po dłuższej przerwie</label></details>`;
+  else if(state.step===3)content=`<fieldset><legend>Dostępny sprzęt z aktywnego profilu</legend><p class="small muted">Możesz zawęzić sprzęt tylko dla tej propozycji. Profil nie zostanie zmieniony.</p>${equipment||'<p class="small">Uzupełnij sprzęt w profilu przed generowaniem planu.</p>'}</fieldset><fieldset><legend>Ograniczenia ruchowe</legend>${movement}</fieldset>${cardioFields}<details class="generator-advanced"><summary>Preferencje dodatkowe</summary><label for="generatorSplit">Rodzaj treningu</label><select id="generatorSplit" class="select-custom">${generatorOptions(GENERATOR_SPLIT_OPTIONS,state.split)}</select>${state.split==='custom'?Array.from({length:state.daysPerWeek},(_,day)=>`<label>Dzień ${day+1}<select class="select-custom" name="generatorCustomFocus" data-day="${day}" multiple size="${Math.min(5,GENERATOR_GROUP_OPTIONS.length)}">${GENERATOR_GROUP_OPTIONS.map(([key,label])=>`<option value="${key}" ${state.customSplitFocus[day]?.includes(key)?'selected':''}>${label}</option>`).join('')}</select></label>`).join(''):''}<fieldset><legend>Priorytet partii</legend><label class="pe-check"><input type="checkbox" id="generatorBalanced" ${state.balanced?'checked':''}>Równomiernie dla całego ciała</label>${groups}</fieldset><label for="generatorFavorites">Ulubione ćwiczenia</label><select id="generatorFavorites" class="select-custom" multiple size="4">${Object.keys(CATALOG_BASE).map(id=>`<option value="${esc(id)}" ${state.favorites.includes(id)?'selected':''}>${esc(EXERCISE_NAMES_EN[id]||CATALOG_BASE[id]||id)}</option>`).join('')}</select><label for="generatorExclusions">Wykluczone ćwiczenia</label><select id="generatorExclusions" class="select-custom" multiple size="4">${Object.keys(CATALOG_BASE).map(id=>`<option value="${esc(id)}" ${state.exclusions.includes(id)?'selected':''}>${esc(EXERCISE_NAMES_EN[id]||CATALOG_BASE[id]||id)}</option>`).join('')}</select><label for="generatorHistoryChoice">Uwzględnij historię</label><select id="generatorHistoryChoice" class="select-custom"><option value="no" ${state.historyChoice==='no'?'selected':''}>Nie</option><option value="yes" ${state.historyChoice==='yes'?'selected':''} ${history.length?'':'disabled'}>Tak — preferuj znane ćwiczenia</option><option value="no_history" ${state.historyChoice==='no_history'?'selected':''} ${history.length?'disabled':''}>Brak historii</option></select><label for="generatorExperience">Doświadczenie</label><select id="generatorExperience" class="select-custom"><option value="">Nie podano</option>${generatorOptions(GENERATOR_EXPERIENCE_OPTIONS,state.experience)}</select><label class="pe-check"><input type="checkbox" id="generatorReturnAfterBreak" ${state.returnAfterBreak?'checked':''}>Wracam po dłuższej przerwie</label></details>`;
   else content=renderGeneratorReview(state);
   const titles=['Cel','Dni i czas','Warunki','Podsumowanie'];
   return `<section class="data-box generator-wizard-shell"><div class="generator-wizard"><p class="small muted">Krok ${state.step} z 4 · ${titles[state.step-1]}</p><progress max="4" value="${state.step}" aria-label="Postęp kreatora planu" style="width:100%;accent-color:var(--blue)"></progress><div style="margin:14px 0">${content}</div><div class="nav-row">${state.step>1?'<button class="btn-secondary" data-act="generatorBack">Wstecz</button>':'<button class="btn-secondary" data-act="generatorCancel">Anuluj</button>'}${state.step<4?'<button class="btn-primary" data-act="generatorNext">Dalej</button>':'<button class="btn-primary" data-act="generatePlan">Wygeneruj mój plan</button>'}</div></div></section>`;
@@ -3630,6 +3725,7 @@ function renderGeneratedPreview(state) {
   const timeByPlan = new Map(preview.metrics.timeByPlan.map(row => [row.planId, row]));
   const selectedIndex = Number.isInteger(preview.selectedDayIndex) && preview.selectedDayIndex >= 0 && preview.selectedDayIndex < preview.plans.length ? preview.selectedDayIndex : 0;
   preview.selectedDayIndex = selectedIndex;
+  const weight = energyWeight();
   const planMarkup = (() => {
     const planIndex=selectedIndex,plan=preview.plans[planIndex];
     const time = timeByPlan.get(plan.id);
@@ -3638,25 +3734,27 @@ function renderGeneratedPreview(state) {
       const item = EXERCISE_METADATA.find(row => row.id === exercise.key);
       const label = EXERCISE_NAMES_EN[exercise.key] || item?.name || exercise.key;
       const groupText = map?.groups?.map(group => groups.get(group) || group).join(', ') || 'brak mapowania';
-      const equipmentText = map?.equipment?.map(key => equipment.get(key) || key).join(map.equipmentMode === 'any' ? ' / ' : ' + ') || 'brak mapowania';
+      const equipmentText = isTimedActivity(exercise.key) ? item.equipment : map?.equipment?.map(key => equipment.get(key) || key).join(map.equipmentMode === 'any' ? ' / ' : ' + ') || 'brak mapowania';
       const variantText = exercise.variantId || item?.defaultVariant || 'domyślny katalogowy';
-      return `<li data-exercise-id="${esc(exercise.key)}"><details class="generated-exercise-details"><summary>${releasedThumbnail(exercise)}<span class="generated-exercise-copy"><b>${esc(label)}</b><small>${exercise.sets} × ${esc(exercise.target)} powt. · przerwa ${restFor(exercise)} s</small></span><span class="exercise-disclosure-arrow" aria-hidden="true">›</span></summary><div class="generated-exercise-information"><p class="small muted">Wariant: ${esc(variantText)}</p><p class="small muted">Grupy mięśniowe: ${esc(groupText)} · Sprzęt: ${esc(equipmentText)}</p></div></details></li>`;
+      return `<li data-exercise-id="${esc(exercise.key)}"><details class="generated-exercise-details"><summary>${releasedThumbnail(exercise)}<span class="generated-exercise-copy"><b>${esc(label)}</b><small>${exercise.sets} × ${esc(exercise.target)} ${targetUnit(exercise.key)}${isTimedActivity(exercise.key) ? '' : ` · przerwa ${restFor(exercise)} s`}</small><small>${energyDisplay(exerciseEnergy(exercise, weight))}</small></span><span class="exercise-disclosure-arrow" aria-hidden="true">›</span></summary><div class="generated-exercise-information"><p class="small muted">Wariant: ${esc(variantText)}</p><p class="small muted">Grupy mięśniowe: ${esc(groupText)} · Sprzęt: ${esc(equipmentText)}</p></div></details></li>`;
     }).join('');
     const weekday = plan.dayOfWeek ? days.get(plan.dayOfWeek) : '';
     return `<section id="generated-day-${planIndex}" class="data-box" style="margin:12px 0"><h4>${esc(plan.title)}</h4><p class="small muted">${weekday ? esc(weekday) + ' · ' : ''}Orientacyjny czas: ${time ? `${time.low}–${time.high} min` : 'brak oszacowania'}.</p><ul style="list-style:none;padding:0;margin:0">${rows}</ul></section>`;
   })();
   const volume = preview.metrics.volume;
+  const dayEnergy = exerciseEnergyList(preview.plans[selectedIndex].exercises, weight).total;
+  const weekEnergy = exerciseEnergyList(preview.plans.flatMap(plan => plan.exercises), weight).total;
   const volumeLine = Object.keys(volume.weekly).filter(group => volume.weekly[group] > 0).map(group => `${groups.get(group) || group}: ${fmt(volume.weekly[group])} (główne ${volume.primary[group]}, pomocnicze ${volume.secondary[group]})`).join(' · ') || 'brak mapowanych serii';
-  const warnings = [...result.notes, ...preview.metrics.findings.map(item => item.code === 'CATALOG_GAPS' ? `Braki katalogu: ${item.patterns.join(', ')}.` : '')].filter(Boolean);
+  const warnings = result.notes.filter(Boolean);
   const weekCards = preview.plans.map((plan, index) =>
     `<button type="button" class="btn-secondary" data-act="generatedDay" data-index="${index}" aria-pressed="${index === selectedIndex}" aria-label="Pokaż dzień ${index + 1}: ${esc(plan.title)}">Dzień ${index + 1}</button>`
   ).join('');
   const scientific=`${warnings.length?`<h4>Dlaczego taki plan?</h4><ul class="small">${warnings.map(note => `<li>${esc(note)}</li>`).join('')}</ul>`:''}<p class="small muted">Badania opisują średnie grupowe, a nie wynik konkretnej osoby. Serie i zakres powtórzeń są roboczymi, edytowalnymi ustawieniami, a oszacowanie czasu i objętości nie stanowi pomiaru biologicznego. Dowody dotyczące optimum odpoczynku, zwłaszcza ponad 90 s, pozostają niejednoznaczne. Pełne źródła i ograniczenia generatora: docs/research/ (S01, S02, S04, S05, S06).</p>`;
-  return `<section id="generatorPreview" class="data-box"><h3>Twój wygenerowany plan</h3><p class="small muted">Niezapisana propozycja. Wybierz dzień, aby zobaczyć ćwiczenia.</p><div class="program-day-tabs" role="group" aria-label="Dni programu">${weekCards}</div><p class="small muted generated-day-status">Dzień ${selectedIndex+1} z ${preview.plans.length}</p>${planMarkup}<details class="generator-preview-details"><summary>Uzasadnienie i ograniczenia</summary><p class="small">${esc(volumeLine)}</p>${scientific}</details><div class="nav-row"><button class="btn-primary" data-act="saveGeneratedPreview">Zapisz i ustaw jako mój program</button><button class="btn-secondary" data-act="saveGeneratedForEdit">Zapisz i przejdź do edycji</button><button class="btn-secondary" data-act="editGeneratorAnswers">Wróć do generatora</button><button class="btn-secondary" data-act="regeneratePlan">Wygeneruj ponownie</button><button class="btn-secondary" data-act="cancelGeneratedPreview">Anuluj</button></div></section>`;
+  return `<section id="generatorPreview" class="data-box"><h3>Twój wygenerowany plan</h3><p class="small muted">Niezapisana propozycja. Wybierz dzień, aby zobaczyć ćwiczenia.</p><div class="program-day-tabs" role="group" aria-label="Dni programu">${weekCards}</div><p class="small" id="generatedEnergy">${weight ? `Szac. aktywne kalorie · dzień ${energyDisplay(dayEnergy)} · tydzień ${energyDisplay(weekEnergy)}` : energyDisplay(null)}</p><p class="small muted generated-day-status">Dzień ${selectedIndex+1} z ${preview.plans.length}</p>${planMarkup}<details class="generator-preview-details"><summary>Uzasadnienie i ograniczenia</summary><p class="small">${esc(volumeLine)}</p><p class="small muted">${energyNote}</p>${scientific}</details><div class="nav-row"><button class="btn-primary" data-act="saveGeneratedPreview">Zapisz i ustaw jako mój program</button><button class="btn-secondary" data-act="saveGeneratedForEdit">Zapisz i przejdź do edycji</button><button class="btn-secondary" data-act="editGeneratorAnswers">Wróć do generatora</button><button class="btn-secondary" data-act="regeneratePlan">Wygeneruj ponownie</button><button class="btn-secondary" data-act="cancelGeneratedPreview">Anuluj</button></div></section>`;
 }
 
 async function updateGeneratedPreviewMetrics(state) {
-  const { analyzeManualPlans } = await import('./src/features/plans/generator.js');
+  const { analyzeManualPlans } = await import('./src/features/plans/generator.js?v=67');
   const profile = generatorProfile();
   const attributes = profile?.attributes || {};
   state.preview.metrics = analyzeManualPlans({
@@ -3704,7 +3802,7 @@ const MANAGED_DRAFT_SNAPSHOTS=new Map();
 async function renderManagedDrafts(host){
   const profileId=currentProgramProfile()?.id;
   try{
-    const {readWorkingDrafts}=await import('./src/features/plans/program-drafts.js');
+    const {readWorkingDrafts}=await import('./src/features/plans/program-drafts.js?v=67');
     const raw=await STORE.refreshSnapshot();
     if(!host.isConnected||profileId!==currentProgramProfile()?.id)return;
     const items=readWorkingDrafts(raw.gymverse_program_drafts_v1).items.filter(item=>item.draft.profileId===profileId);
@@ -3715,7 +3813,7 @@ async function renderManagedDrafts(host){
 async function discardManagedDraft(id){
   const item=MANAGED_DRAFT_SNAPSHOTS.get(id);if(!item||INTEGRITY_UNCERTAIN)return;
   if(!confirm(`Odrzucić niezapisany szkic „${item.draft.title}”? Zapisane programy i treningi pozostaną.`))return;
-  try{const {removeWorkingDraft}=await import('./src/features/plans/program-drafts.js');await removeWorkingDraft(STORE,item);renderPlanEditor();toast('Odrzucono tylko wskazany szkic.');}
+  try{const {removeWorkingDraft}=await import('./src/features/plans/program-drafts.js?v=67');await removeWorkingDraft(STORE,item);renderPlanEditor();toast('Odrzucono tylko wskazany szkic.');}
   catch(error){if(error.integrityUncertain)enterIntegrityUncertain();toast(error.integrityUncertain?'Integralność danych jest niepewna. Zapisy zablokowano.':'Szkic zmienił się lub zapis nie powiódł się. Zachowano dane; odśwież widok.');}
 }
 function renderPlanEditorContent() {
@@ -3774,10 +3872,10 @@ function renderPlanEditorContent() {
       <div class="pe-bot">
         <span>Serie</span>
         <button class="rp" data-act="peSets" data-i="${i}" data-d="-1">−</button><b>${e.sets}</b><button class="rp" data-act="peSets" data-i="${i}" data-d="1">+</button>
-        <span>Powt.</span>
-        <input class="pe-target" data-field="peTarget" data-i="${i}" value="${esc(e.target)}" maxlength="7" inputmode="text" aria-label="Zakres powtórzeń">
+        <span>${targetUnit(e.key)}</span>
+        <input class="pe-target" data-field="peTarget" data-i="${i}" value="${esc(e.target)}" maxlength="7" inputmode="text" aria-label="${exerciseDuration(e.key) ? `Czas (${targetUnit(e.key)})` : 'Zakres powtórzeń'}">
       </div>
-      <label class="small" style="display:block;margin-top:8px">Przerwa między seriami
+      <label class="small" ${isTimedActivity(e.key) ? 'hidden' : 'style="display:block;margin-top:8px"'}>Przerwa między seriami
         <select class="select-custom" data-field="peRest" data-i="${i}" aria-label="Przerwa między seriami: ${esc(exName(e))}">
           <option value="" ${e.restSeconds == null ? 'selected' : ''}>Według ustawień treningu</option>
           ${[30, 60, 90, 120, 180, 240, 300].map(seconds => `<option value="${seconds}" ${e.restSeconds === seconds ? 'selected' : ''}>${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}</option>`).join('')}
@@ -3847,7 +3945,7 @@ async function peAdd() {
   if (!p || !v) { toast('Wybierz ćwiczenie z listy'); return; }
   if (v === '__custom__') { toast('Wypełnij formularz własnego ćwiczenia'); return; }
   const nextPlans = clonePlans();
-  nextPlans.find(plan => plan.id === p.id).exercises.push({ key: v, variantId: 'default', sets: 3, target: '8-12' });
+    nextPlans.find(plan => plan.id === p.id).exercises.push({ key: v, variantId: 'default', sets: isTimedActivity(v) ? 1 : 3, target: exerciseDuration(v)?.target ?? '8-12' });
   if (await savePlanChanges(nextPlans, { failureMessage: `Dodanie ćwiczenia ${nameOf(v)} do planu „${p.title}”` })) renderPlanEditor();
 }
 async function peCreateCustom() {
@@ -3886,8 +3984,8 @@ async function auditManualPlan() {
   if (!selectedPlan) return;
   const plansToAudit = selectedPlan.dayOfWeek ? PLANS.filter(plan => plan.dayOfWeek) : [selectedPlan];
   const profile = PROFILE_STATE?.profiles.find(item => item.id === PROFILE_STATE.activeProfileId);
-  const [{ analyzeManualPlans }, catalog] = await Promise.all([import('./src/features/plans/generator.js'), import('./src/exercise/catalog.js')]);
-  const result = analyzeManualPlans({ plans: plansToAudit, profile, catalog: catalog.EXERCISE_CATALOG });
+  const { analyzeManualPlans, coverageLabels } = await import('./src/features/plans/generator.js?v=67');
+  const result = analyzeManualPlans({ plans: plansToAudit, profile, catalog: EXERCISE_METADATA });
   const groups = { chest: 'klatka', back: 'plecy', quads: 'czworogłowe', hamstrings: 'dwugłowe uda', glutes: 'pośladki', shoulders: 'barki', biceps: 'biceps', triceps: 'triceps' };
   const list = values => Object.entries(values).filter(([, count]) => count > 0).map(([group, count]) => `${groups[group]} ${fmt(count)}`).join(' · ') || 'brak zmapowanych serii';
   const equipmentNames = { bodyweight: 'masa ciała', dumbbells: 'hantle', barbell: 'sztanga', bench: 'ławka', cables: 'wyciągi', machines: 'maszyny', bands: 'gumy', pullup_bar: 'drążek', dip_bars: 'poręcze' };
@@ -3898,7 +3996,7 @@ async function auditManualPlan() {
     if (finding.code === 'PROFILE_EXCLUSION') return `Plan zawiera ćwiczenia wykluczone w profilu: ${ids(finding.exerciseIds)}.`;
     if (finding.code === 'UNMAPPED_EXERCISE') return `Te ćwiczenia wymagają mapowania mięśni/sprzętu: ${ids(finding.exerciseIds)}.`;
     if (finding.code === 'DUPLICATE_WEEKDAY') return `Więcej niż jeden plan przypisano do: ${finding.days.map(day => DAY_LABELS[day]).join(', ')}.`;
-    if (finding.code === 'CATALOG_GAPS') return `Katalog nie pokrywa: ${finding.patterns.join(', ')}.`;
+    if (finding.code === 'CATALOG_GAPS') return `W katalogu brakuje: ${esc(coverageLabels(finding.patterns))}.`;
     return 'Sprawdź ręcznie liczbę serii i zakresy przed użyciem planu.';
   });
   const times = result.timeByPlan.map(item => `${esc(item.title)}: ${item.low}–${item.high} min`).join(' · ');
@@ -3971,14 +4069,14 @@ async function exportData() {
   try {
     await STORE.flush();
     await STORE.refreshSnapshot();
-      const { createBackupV5, GV_DATA_LEGACY_KEYS, readLegacyInterpretations, readCustomMedia } = await import('./src/gv-data.js');
+      const { createBackupV5, GV_DATA_LEGACY_KEYS, readLegacyInterpretations, readCustomMedia } = await import('./src/gv-data.js?v=68');
     const snapshot = {};
     GV_DATA_LEGACY_KEYS.forEach(key => {
       const raw = STORE.storage.getItem(key);
       if (raw !== null) snapshot[key] = JSON.parse(raw);
     });
     Object.assign(snapshot, backupSnapshotDefaults(snapshot));
-    const { backupProfiles } = await import('./src/features/backup/import-plan.js');
+    const { backupProfiles } = await import('./src/features/backup/import-plan.js?v=67');
     const fullRegistry = backupProfiles(snapshot);
     if (fullRegistry) snapshot.gymverse_profiles_v1 = fullRegistry;
     const profileId = PROFILE_STATE?.activeProfileId;
@@ -4018,7 +4116,7 @@ async function importSourceSnapshot() {
   catch (_) {
     // Full restore must remain possible when existing storage fails validation.
     // Capture only the application's allowlisted keys for the stale-state guard.
-    const { GV_DATA_LEGACY_KEYS } = await import('./src/gv-data.js');
+    const { GV_DATA_LEGACY_KEYS } = await import('./src/gv-data.js?v=68');
     const source = {};
     for (const key of GV_DATA_LEGACY_KEYS) {
       const raw = STORE.storage.getItem(key);
@@ -4067,7 +4165,7 @@ async function prepareDataMigration() {
     if (appWindows !== 1) throw new Error('OTHER_TABS_OPEN');
     await STORE.flush();
     preview = await STORE.previewMigration();
-    const { createBackupV5, previewBackupV5, readLegacyInterpretations, readCustomMedia } = await import('./src/gv-data.js');
+    const { createBackupV5, previewBackupV5, readLegacyInterpretations, readCustomMedia } = await import('./src/gv-data.js?v=68');
     const snapshot = DATA_IDS.addStableIdentifiers(backupSnapshotDefaults(await runtimeJsonSnapshot()));
     const legacy = {
       app: 'gymverse', version: 4, exportedAt: new Date().toISOString(),
@@ -4121,10 +4219,10 @@ async function prepareDataMigration() {
 }
 
 function csvExport() {
-  const rows = [['Data', 'Trening', 'Ćwiczenie', 'Wariant ID', 'Wariant', 'Seria', 'Ciężar (kg)', 'Powtórzenia', 'Szac. 1RM (kg)']];
+  const rows = [['Data', 'Trening', 'Ćwiczenie', 'Wariant ID', 'Wariant', 'Seria', 'Ciężar (kg)', 'Powtórzenia', 'Szac. 1RM (kg)', 'Czas (min)', 'Czas (s)']];
   history.slice().sort(byDate).forEach(s => {
     const dt = dkey(new Date(s.date));
-    (s.details || []).forEach(d => rows.push([dt, s.planTitle, EXERCISE_NAMES_EN[d.exerciseId] || d.exerciseName, d.variantId || '', variantName({ key: d.exerciseId, ...(Object.hasOwn(d, 'variantId') ? { variantId: d.variantId } : {}) }), d.setNumber, d.weight, d.reps, isBW(d.exerciseId) ? '' : e1rm(d.weight, d.reps)]));
+    (s.details || []).forEach(d => rows.push([dt, s.planTitle, EXERCISE_NAMES_EN[d.exerciseId] || d.exerciseName, d.variantId || '', variantName({ key: d.exerciseId, ...(Object.hasOwn(d, 'variantId') ? { variantId: d.variantId } : {}) }), d.setNumber, exerciseDuration(d.exerciseId) ? '' : d.weight, exerciseDuration(d.exerciseId) ? '' : d.reps, isBW(d.exerciseId) || exerciseDuration(d.exerciseId) ? '' : e1rm(d.weight, d.reps), exerciseDuration(d.exerciseId)?.unit === 'min' ? d.reps : '', exerciseDuration(d.exerciseId)?.unit === 's' ? d.reps : '']));
   });
   const cell = v => {
     let t = typeof v === 'number' ? String(v).replace('.', ',') : String(v);
@@ -4148,10 +4246,10 @@ async function importData(ev) {
   if (/\.zip$/i.test(file.name) || file.type === 'application/zip') {
     if (legacyOnly) { toast('Wskaż plik JSON wyeksportowany ze starszej GymNastika.'); return; }
     try {
-      const { previewBackupV5, restoreBackupV5 } = await import('./src/gv-data.js');
+      const { previewBackupV5, restoreBackupV5 } = await import('./src/gv-data.js?v=68');
       const validationOptions = { strictExerciseCatalog: true, catalog: CATALOG, bodyweightExerciseIds: Array.from(BW), exerciseIdMap: ID_MAP };
       const preview = await previewBackupV5(file, validationOptions);
-      const { planBackupImport, prepareMergedBackup } = await import('./src/features/backup/import-plan.js');
+      const { planBackupImport, prepareMergedBackup } = await import('./src/features/backup/import-plan.js?v=67');
       const { chooseBackupImport } = await import('./src/features/backup/import-preview.js');
       const current = await importSourceSnapshot();
       let plan;
@@ -4164,7 +4262,7 @@ async function importData(ev) {
         catch (_) { plan = unavailable(); }
         plan.targetProfileId = PROFILE_STATE.activeProfileId;
       }
-      const { createBackupV5, readLegacyInterpretations, readCustomMedia } = await import('./src/gv-data.js');
+      const { createBackupV5, readLegacyInterpretations, readCustomMedia } = await import('./src/gv-data.js?v=68');
       const activeId = PROFILE_STATE.activeProfileId;
       const localAux = await Promise.all(PROFILE_STATE.profiles.filter(p => p.id !== activeId).map(async p => ({ profileId: p.id, interpretations: await readLegacyInterpretations({ profileId: p.id }), media: await readCustomMedia({ profileId: p.id }) })));
       let before, merged;
@@ -4239,7 +4337,7 @@ async function importData(ev) {
       const backupWeights = {};
       Object.entries(parsed.lastWeights || {}).forEach(([rawKey, rows]) => {
         const key = ID_MAP[rawKey] || rawKey;
-        if (!nextCatalog[key] || !Array.isArray(rows) || rows.some(row => !row || row.weight == null || row.weight === '' || row.reps == null || row.reps === '' || !Number.isFinite(Number(row.weight)) || Number(row.weight) < 0 || Number(row.weight) > 1000 || (Number(row.weight) === 0 && !nextBW.has(key)) || !Number.isInteger(Number(row.reps)) || Number(row.reps) < 1 || Number(row.reps) > 200)) throw importSeriesError();
+        if (!nextCatalog[key] || !Array.isArray(rows) || rows.some(row => !row || row.weight == null || row.weight === '' || row.reps == null || row.reps === '' || !validSet(key, Number(row.weight), Number(row.reps), nextBW))) throw importSeriesError();
         backupWeights[key] = rows.map(row => ({ weight: Number(row.weight), reps: Number(row.reps) }));
       });
       const addedWeights = Object.keys(backupWeights).filter(key => !Object.hasOwn(lastSets, key));
@@ -4289,7 +4387,7 @@ async function importData(ev) {
       const unknownExerciseCount = [...importedExerciseIds].filter(id => !nextCatalog[id]).length;
       const importPreviewText = `${legacyOnly || (parsed.app === 'gymverse' && Number(parsed.version) === 4) ? 'Starsza GymNastika v4' : 'Import historii'} → profil „${targetProfileName}”\nTreningi: ${fresh.length} nowych z ${incoming.length}; serie: ${newSetCount}; ćwiczenia: ${knownExerciseCount} rozpoznanych, ${unknownExerciseCount} nierozpoznanych; duplikaty: ${Math.max(0, incoming.length - fresh.length)}; zakres dat: ${dateRange}.\nPlik nie identyfikuje właściciela profilu. Potwierdzając import, świadomie przypisujesz go do wskazanego profilu. Historia zostaje połączona; istniejące treningi nie są nadpisywane.${replacePlans ? ' Plany ulegną zastąpieniu po potwierdzeniu.' : ''}`;
       if (!legacyOnly && parsed.app === 'gymverse' && Number(parsed.version) === 4) {
-        const { inspectLegacySnapshot, restoreLegacyV4 } = await import('./src/gv-data.js');
+        const { inspectLegacySnapshot, restoreLegacyV4 } = await import('./src/gv-data.js?v=68');
         const validationOptions = { strictExerciseCatalog: true, catalog: CATALOG, bodyweightExerciseIds: Array.from(BW), exerciseIdMap: ID_MAP };
         const preview = await inspectLegacySnapshot(parsed, validationOptions);
         if (!preview.ok) throw new Error('format');
@@ -4410,7 +4508,7 @@ const ACTIONS = {
   stage6Skip: () => switchView('view-plans'),
   stage6Own: () => { if (active) { toast('Najpierw zakończ lub porzuć trwający trening'); return; } PLAN_EDIT_MODE='own';GENERATOR_WIZARD=null;GENERATOR_RECOVERY=null;switchView('view-planedit'); },
   stage6Generator: async () => { if (active) { toast('Najpierw zakończ lub porzuć trwający trening'); return; } if(!PROGRAM_EDITOR_UI?.draft?.generatorAnswers)GENERATOR_WIZARD=null;PLAN_EDIT_MODE='generator';ensureGeneratorDraft().open = true;try{GENERATOR_RECOVERY=await PROGRAM_EDITOR_UI.generatedDrafts();}catch{GENERATOR_RECOVERY=[];}switchView('view-planedit'); },
-  generatorResume: async el => {try{const item=await PROGRAM_EDITOR_UI.resumeGeneratedDraft(el.dataset.id);const draft=item.draft,answers=draft.generatorAnswers,plans=draft.plans.filter(plan=>draft.dayPlanIds.includes(plan.id));const [{analyzeManualPlans,GENERATOR_CATALOG_MAP,getExerciseAlternatives},catalog]=await Promise.all([import('./src/features/plans/generator.js'),import('./src/exercise/catalog.js')]);const profile=generatorProfile(),attributes=profile?.attributes||{},generationProfile={...profile,attributes:{...attributes,equipment:answers.equipment,restrictions:[...new Set([...(attributes.restrictions||[]),...answers.movementExclusions])]}};GENERATOR_WIZARD={...newGeneratorDraft(),...answers,step:4,open:true,preview:{result:{ok:true,plans,notes:[]},plans,catalogMap:GENERATOR_CATALOG_MAP,getExerciseAlternatives,metrics:analyzeManualPlans({plans,profile:generationProfile,catalog:catalog.EXERCISE_CATALOG}),selectedDayIndex:Math.max(0,draft.dayPlanIds.indexOf(item.selected))}};GENERATOR_RECOVERY=null;renderPlanEditor();}catch{toast('Nie udało się wznowić szkicu generatora. Zachowano jego dane.');}},
+  generatorResume: async el => {try{const item=await PROGRAM_EDITOR_UI.resumeGeneratedDraft(el.dataset.id);const draft=item.draft,answers=draft.generatorAnswers,plans=draft.plans.filter(plan=>draft.dayPlanIds.includes(plan.id));const {analyzeManualPlans,GENERATOR_CATALOG_MAP,getExerciseAlternatives}=await import('./src/features/plans/generator.js?v=67');const profile=generatorProfile(),attributes=profile?.attributes||{},generationProfile={...profile,attributes:{...attributes,equipment:answers.equipment,restrictions:[...new Set([...(attributes.restrictions||[]),...answers.movementExclusions])]}};GENERATOR_WIZARD={...newGeneratorDraft(),...answers,step:4,open:true,preview:{result:{ok:true,plans,notes:[]},plans,catalogMap:GENERATOR_CATALOG_MAP,getExerciseAlternatives,metrics:analyzeManualPlans({plans,profile:generationProfile,catalog:EXERCISE_METADATA}),selectedDayIndex:Math.max(0,draft.dayPlanIds.indexOf(item.selected))}};GENERATOR_RECOVERY=null;renderPlanEditor();}catch{toast('Nie udało się wznowić szkicu generatora. Zachowano jego dane.');}},
   generatorDiscardDraft: async el => {try{await PROGRAM_EDITOR_UI.discardGeneratedDraft(el.dataset.id);GENERATOR_RECOVERY=await PROGRAM_EDITOR_UI.generatedDrafts();renderPlanEditor();}catch{toast('Nie odrzucono szkicu. Dane pozostają zachowane.');}},
   generatorNew: () => {GENERATOR_RECOVERY=null;GENERATOR_WIZARD={...newGeneratorDraft(),open:true};renderPlanEditor();},
   view: el => switchView(el.dataset.view),
@@ -4476,7 +4574,7 @@ const ACTIONS = {
   },
   dismissLegacyUpgrade: async () => {
     if (PROFILE_STATE?.legacyUpgradePending !== true) return;
-    const { dismissLegacyUpgradeNotice } = await import('./src/features/profiles/profile-model.js');
+    const { dismissLegacyUpgradeNotice } = await import('./src/features/profiles/profile-model.js?v=67');
     const next = dismissLegacyUpgradeNotice(PROFILE_STATE);
     try { await transactProfileUpdates({ gymverse_profiles_v1: next }); }
     catch (_) { toast('Nie udało się zapisać ustawienia. Dane nie zostały zmienione. Spróbuj ponownie.'); return; }
@@ -4487,12 +4585,12 @@ const ACTIONS = {
     const profile = PROFILE_STATE?.profiles.find(item => item.id === PROFILE_STATE.activeProfileId);
     if (!profile || PROFILE_STATE.profiles.length <= 1) return;
     if (!confirm(`Usunąć profil „${profile.name}” wraz z jego lokalną historią, planami i ustawieniami?`)) return;
-    const { deleteProfile } = await import('./src/features/profiles/profile-model.js');
+    const { deleteProfile } = await import('./src/features/profiles/profile-model.js?v=67');
     const current = await STORE.exportSnapshot(); delete current.gymverse_profiles_v1;
     const result = deleteProfile(PROFILE_STATE, profile.id, current);
     try { await transactProfileUpdates(Object.fromEntries(Object.entries(result.updates).map(([key, value]) => [key, typeof value === 'string' && key !== 'gymverse_profiles_v1' ? JSON.parse(value) : value]))); }
     catch (_) { toast('Dane profilu zmieniły się w innym oknie. Odśwież aplikację przed usunięciem profilu.'); return; }
-    try { const { deleteProfileAuxiliary } = await import('./src/gv-data.js'); await deleteProfileAuxiliary(profile.id); }
+    try { const { deleteProfileAuxiliary } = await import('./src/gv-data.js?v=68'); await deleteProfileAuxiliary(profile.id); }
     catch (_) { toast('Profil usunięto, ale nie udało się posprzątać jego plików pomocniczych.'); }
     PROFILE_STATE = result.state; location.reload();
   },
@@ -4501,17 +4599,17 @@ const ACTIONS = {
     if (state.step !== 4) { toast('Uzupełnij podsumowanie generatora przed utworzeniem planu.'); return; }
     PLAN_EDIT_MODE='generator';
     const profile = generatorProfile();
-    const [{ generatePlan, analyzeManualPlans, GENERATOR_CATALOG_MAP, getExerciseAlternatives }, catalog] = await Promise.all([import('./src/features/plans/generator.js'), import('./src/exercise/catalog.js')]);
-    const historyIds = state.historyChoice === 'yes' ? [...new Set(history.slice().sort(byDate).reverse().slice(0, 8).flatMap(session => (session.details || []).map(detail => detail.exerciseId)).filter(id => catalog.EXERCISE_CATALOG.some(item => item.id === id)))] : [];
+    const { generatePlan, analyzeManualPlans, GENERATOR_CATALOG_MAP, getExerciseAlternatives } = await import('./src/features/plans/generator.js?v=67');
+    const historyIds = state.historyChoice === 'yes' ? [...new Set(history.slice().sort(byDate).reverse().slice(0, 8).flatMap(session => (session.details || []).map(detail => detail.exerciseId)).filter(id => EXERCISE_METADATA.some(item => item.id === id)))] : [];
     const originalAttributes = profile?.attributes || {};
     const generationProfile = { ...profile, attributes: { ...originalAttributes, equipment: state.equipment, restrictions: [...new Set([...(originalAttributes.restrictions || []), ...state.movementExclusions])], experience: state.experience || null, returnAfterBreak: state.returnAfterBreak } };
-    const preferences = { split: state.split, customSplitFocus: state.customSplitFocus, daysPerWeek: state.daysPerWeek, sessionMinutes: state.sessionMinutes, focus: state.focus, goal: state.goal, favoriteExerciseIds: state.favorites, excludedExerciseIds: state.exclusions, useHistory: state.historyChoice === 'yes', recentExerciseIds: historyIds, scheduleDays: state.scheduleDays };
+    const preferences = { split: state.split, customSplitFocus: state.customSplitFocus, daysPerWeek: state.daysPerWeek, sessionMinutes: state.sessionMinutes, focus: state.focus, balanced: state.balanced, cardioId: state.cardioId, cardioMinutes: state.cardioMinutes, goal: state.goal, favoriteExerciseIds: state.favorites, excludedExerciseIds: state.exclusions, useHistory: state.historyChoice === 'yes', recentExerciseIds: historyIds, scheduleDays: state.scheduleDays };
     const source=await STORE.refreshSnapshot();
     const sourceState=JSON.parse(source.gymverse_profiles_v1);
     if(sourceState.activeProfileId!==profile?.id||JSON.stringify(sourceState.profiles.find(item=>item.id===profile.id)?.attributes||{})!==JSON.stringify(profile?.attributes||{})){toast('Profil zmienił się. Odśwież aplikację.');return;}
-    const result = generatePlan({ profile: generationProfile, preferences, catalog: catalog.EXERCISE_CATALOG });
+    const result = generatePlan({ profile: generationProfile, preferences, catalog: EXERCISE_METADATA });
     if (!result.ok) {
-      toast(result.reason === 'ADULTS_ONLY' ? 'Generator wymaga potwierdzonego wieku 18+. Uzupełnij bieżący profil.' : result.reason === 'EQUIPMENT_REQUIRED' ? 'Uzupełnij dostępny sprzęt w bieżącym profilu.' : result.reason === 'INSUFFICIENT_CATALOG_COVERAGE' ? 'Katalog nie pokrywa wybranych priorytetów i sprzętu. Zmień wybór; ćwiczenia nie będą wymyślane.' : 'Sprawdź ustawienia generatora.');
+      toast(result.reason === 'ADULTS_ONLY' ? 'Generator wymaga potwierdzonego wieku 18+. Uzupełnij bieżący profil.' : result.reason === 'EQUIPMENT_REQUIRED' ? 'Uzupełnij dostępny sprzęt w bieżącym profilu.' : result.reason === 'CARDIO_UNAVAILABLE' ? 'Sprawdź wybraną aktywność, jej czas i wykluczenia w kroku Warunki.' : result.reason === 'INSUFFICIENT_CATALOG_COVERAGE' ? 'Katalog nie pokrywa wybranych priorytetów i sprzętu. Zmień wybór; ćwiczenia nie będą wymyślane.' : 'Sprawdź ustawienia generatora.');
       return;
     }
     const previousPreview=state.preview;
@@ -4520,9 +4618,9 @@ const ACTIONS = {
       plans: result.plans.map(plan => ({ ...plan, exercises: plan.exercises.map(exercise => ({ ...exercise })) })),
       catalogMap: GENERATOR_CATALOG_MAP,
       getExerciseAlternatives,
-      metrics: analyzeManualPlans({ plans: result.plans, profile: generationProfile, catalog: catalog.EXERCISE_CATALOG })
+      metrics: analyzeManualPlans({ plans: result.plans, profile: generationProfile, catalog: EXERCISE_METADATA })
     };
-    const {createGeneratedProgramDraft}=await import('./src/features/plans/generated-program.js');
+    const {createGeneratedProgramDraft}=await import('./src/features/plans/generated-program.js?v=67');
     const {preview:ignored,...answers}=state;
     const draft=createGeneratedProgramDraft(sourceState,JSON.parse(source.gymverse_plans||'[]'),result,answers);
     for(const day of draft.plans.filter(p=>draft.dayPlanIds.includes(p.id)))for(const ex of day.exercises){const meta=EXERCISE_METADATA.find(m=>m.id===ex.key);if(meta?.defaultVariant)ex.variantId=meta.defaultVariant;ex.restSeconds=restFor(ex);}
@@ -4549,7 +4647,7 @@ const ACTIONS = {
   previewSwap: swapGeneratedPreviewExercise,
   createProfile: async () => {
     if (PROFILE_WIZARD_STEP !== 4) return;
-    const { createProfile, updateProfile, switchProfile } = await import('./src/features/profiles/profile-model.js');
+    const { createProfile, updateProfile, switchProfile } = await import('./src/features/profiles/profile-model.js?v=67');
     const name = $('newProfileName').value.trim();
     const selected = id => Array.from($(id).selectedOptions, option => option.value);
     const profileInput = { name, age: $('newProfileAge').value ? Number($('newProfileAge').value) : null, sex: $('newProfileSex').value || null, heightCm: $('newProfileHeight').value ? Number($('newProfileHeight').value) : null, weightKg: $('newProfileWeight').value ? Number($('newProfileWeight').value) : null, experience: $('newProfileExperience').value || null, returnAfterBreak: $('newProfileReturnAfterBreak').value === '' ? null : $('newProfileReturnAfterBreak').value === 'true', equipment: selected('newProfileEquipment'), restrictions: selected('newProfileRestrictions') };
@@ -4580,8 +4678,8 @@ const ACTIONS = {
     renderProfilePicker();
   },
   exportProfile: async () => {
-    const { exportProfileSnapshot } = await import('./src/features/profiles/profile-model.js');
-    const { readLegacyInterpretations, readCustomMedia } = await import('./src/gv-data.js');
+    const { exportProfileSnapshot } = await import('./src/features/profiles/profile-model.js?v=67');
+    const { readLegacyInterpretations, readCustomMedia } = await import('./src/gv-data.js?v=68');
     const current = await STORE.exportSnapshot(); delete current.gymverse_profiles_v1;
     const payload = exportProfileSnapshot(PROFILE_STATE, current);
     const profileId = PROFILE_STATE.activeProfileId;
@@ -4698,7 +4796,7 @@ document.addEventListener('change', async e => {
   }
   if (t.id === 'generatorBalanced') {
     const state = ensureGeneratorDraft(); state.balanced = t.checked;
-    state.focus = t.checked ? GENERATOR_GROUP_OPTIONS.map(([key]) => key) : generatorChecked('generatorFocus');
+    state.focus = t.checked ? generatorDefaultFocus() : generatorChecked('generatorFocus');
     renderPlanEditor(); return;
   }
   if (t.id === 'peAddSelect') { $('peCustom').hidden = t.value !== '__custom__'; return; }
@@ -4731,11 +4829,20 @@ document.addEventListener('change', async e => {
     const v = t.value.trim().replace(/\s+/g, '').replace('–', '-');
     if (!/^\d{1,3}(-\d{1,3})?$/.test(v)) { toast('Zakres w formacie 8-12 lub 15'); renderPlanEditor(); return; }
     const exerciseIndex = Number(t.dataset.i);
+    const duration = exerciseDuration(p.exercises[exerciseIndex]?.key);
+    if (duration) {
+      const [first, last = first] = v.split('-').map(Number);
+      if (first < 1 || last < first || last > duration.max) {
+        toast(`Podaj czas od 1 do ${duration.max} ${duration.unit}.`);
+        renderPlanEditor();
+        return;
+      }
+    }
     const nextPlans = clonePlans();
     const nextExercise = nextPlans.find(plan => plan.id === p.id).exercises[exerciseIndex];
     const exerciseName = exName(p.exercises[exerciseIndex]);
     nextExercise.target = v;
-    saved = await savePlanChanges(nextPlans, { failureMessage: `Zmiana zakresu powtórzeń dla ${exerciseName} w planie „${p.title}”` });
+    saved = await savePlanChanges(nextPlans, { failureMessage: `Zmiana celu dla ${exerciseName} w planie "${p.title}"` });
     renderPlanEditor();
   } else if (f === 'peRest') {
     const exerciseIndex = Number(t.dataset.i);
@@ -4790,7 +4897,7 @@ $('profileImportFile').addEventListener('change', async event => {
   if (!file) return;
   if (file.size > 36_000_000) { toast('Plik profilu jest zbyt duży (limit 36 MB).'); return; }
   try {
-    const [{ importProfileSnapshot }, auxiliaryModule] = await Promise.all([import('./src/features/profiles/profile-model.js'), import('./src/gv-data.js')]);
+    const [{ importProfileSnapshot }, auxiliaryModule] = await Promise.all([import('./src/features/profiles/profile-model.js?v=67'), import('./src/gv-data.js?v=68')]);
     const payload = JSON.parse(await file.text());
     const imported = importProfileSnapshot(PROFILE_STATE, payload);
     const auxiliary = payload.auxiliary;
@@ -4826,10 +4933,22 @@ window.addEventListener('resize', () => {
 /* ================== START ================== */
 async function init() {
   try {
-    const catalogModule = await import('./src/exercise/catalog.js');
+    const [catalogModule, expansionModule, energyModule] = await Promise.all([
+      import('./src/exercise/catalog.js?v=67'),
+      import('./src/exercise/catalog-expansion.js'),
+      import('./src/exercise/energy-estimate.js')
+    ]);
     VARIANTS = catalogModule.EXERCISE_VARIANTS;
-    EXERCISE_METADATA = catalogModule.EXERCISE_CATALOG;
-    const dataModule = await import('./src/gv-data.js');
+    EXERCISE_METADATA = catalogModule.getRuntimeExerciseCatalog();
+    energyEstimator = energyModule.estimateExerciseEnergy;
+    exerciseExpansion = new Map([...expansionModule.STRENGTH_ADDITIONS, ...expansionModule.CARDIO_EXERCISES, ...expansionModule.MOBILITY_EXERCISES].map(item => [item.id, item]));
+    for (const exercise of exerciseExpansion.values()) {
+      CATALOG_BASE[exercise.id] = exercise.name;
+      GROUP_BASE[exercise.id] = exercise.group;
+      if (exercise.bodyweight) BW_BASE.push(exercise.id);
+    }
+    applyCustom();
+    const dataModule = await import('./src/gv-data.js?v=68');
     DATA_IDS = dataModule;
     const { createRuntimeStore } = dataModule;
     STORE = await createRuntimeStore();
@@ -4840,7 +4959,7 @@ async function init() {
       toast(storageFailureMessage(error));
       if (STORE.mode === 'indexeddb') offerEmergencyExport(history, lastSets, active, true);
     });
-    const { bootstrapProfileState } = await import('./src/features/profiles/profile-model.js');
+    const { bootstrapProfileState } = await import('./src/features/profiles/profile-model.js?v=67');
     const initializedProfiles = bootstrapProfileState(await STORE.exportSnapshot());
     if (Object.keys(initializedProfiles.updates).length) await transactProfileUpdates(initializedProfiles.updates);
     PROFILE_STATE = initializedProfiles.state;
@@ -4852,9 +4971,9 @@ async function init() {
     $('backupMenuMigrationNote').textContent = STORE.mode === 'localStorage' ? 'Sprawdzę warunki przy otwarciu menu.' : 'Magazyn korzysta już z IndexedDB; migracja jest niedostępna.';
     initChartsSelect();
     await initializeExercisePresentation();
-    const {createProgramEditorUI}=await import('./src/features/plans/program-editor-ui.js');
+    const {createProgramEditorUI}=await import('./src/features/plans/program-editor-ui.js?v=67');
     PROGRAM_EDITOR_UI=createProgramEditorUI({
-      escape:esc,exerciseName:exName,rest:restFor,
+      escape:esc,exerciseName:exName,rest:restFor,targetUnit,isCardio: isTimedActivity,energyLabel: exercise=>energyDisplay(exerciseEnergy(exercise,energyWeight())),
       variantName,groups:exercise=>(EXERCISE_METADATA.find(item=>item.id===exercise.key)?.primaryMuscles||[]).join(', '),
       active:()=>active,state:()=>PROFILE_STATE,plans:()=>PLANS,custom:()=>CUSTOM,store:()=>STORE,
       uncertain:()=>INTEGRITY_UNCERTAIN,markUncertain:enterIntegrityUncertain,notify:toast,show:switchView,
@@ -4883,7 +5002,7 @@ document.getElementById('exercisePresentation')?.addEventListener('click', handl
 init();
 })();
 </script>
-<script type="module" src="src/features/anatomy/atlas.js"></script>
+<script type="module" src="src/features/anatomy/atlas.js?v=69"></script>
 <script type="module">
   import { analyzeExerciseProgression } from './src/features/plans/progression.js';
   window.GymNastikaProgression = Object.freeze({ analyzeExerciseProgression });

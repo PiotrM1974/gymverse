@@ -119,6 +119,19 @@ describe('GV-DATA source snapshot inspection', () => {
 });
 
 describe('profile registry backup compatibility', () => {
+  it('round-trips cardio minutes and plank seconds through the strict ZIP validator', async () => {
+    const details = [
+      { exerciseId: 'treadmill_incline', weight: 0, reps: 240 },
+      { exerciseId: 'plank', weight: 0, reps: 45 }
+    ];
+    const snapshot = { gymverse_schema: 4, gymverse_history: [{ date: '2026-01-01T12:00:00.000Z', details }] };
+    const validationOptions = { strictExerciseCatalog: true, catalog: { treadmill_incline: 'Bieżnia', plank: 'Deska' } };
+    const archive = await createBackupV5(snapshot, { validationOptions });
+    const preview = await previewBackupV5(archive, validationOptions);
+    const store = memoryStorage();
+    await restoreBackupV5(store, preview, { confirmed: true, restoreActive: false, restoreDrafts: false, validationOptions });
+    expect(JSON.parse(store.getItem('gymverse_history'))[0].details).toMatchObject(details);
+  });
   it('round-trips the complete local profile registry in the existing v5 ZIP format', async () => {
     const profiles = {
       schemaVersion: 1,

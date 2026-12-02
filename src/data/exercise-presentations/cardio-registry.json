@@ -1,0 +1,1101 @@
+{
+  "version": 1,
+  "status": "local-candidate",
+  "records": [
+    {
+      "exerciseId": "treadmill_walk",
+      "variantId": "default",
+      "status": "local-candidate",
+      "labels": {
+        "lower": "FAZA 1",
+        "raised": "FAZA 2"
+      },
+      "positions": {
+        "lower": "left",
+        "raised": "right"
+      },
+      "bySex": {
+        "male": {
+          "technique": {
+            "path": "src/data/exercise-images/selected/technique/treadmill_walk__default-male.webp",
+            "mimeType": "image/webp",
+            "width": 768,
+            "height": 512,
+            "sizeBytes": 22210,
+            "sha256": "568c9746e272014fa9723008b9c543953bdf007f5288df702456d6b0a6db25c8",
+            "altText": "Męska sylwetka — Bieżnia – marsz po płaskim",
+            "status": "local-candidate"
+          },
+          "thumbnail": {
+            "path": "src/data/exercise-images/selected/thumbnails/treadmill_walk__default-male.webp",
+            "mimeType": "image/webp",
+            "width": 256,
+            "height": 256,
+            "sizeBytes": 5756,
+            "sha256": "91790caa1b727a39fbe1f92cb6b4bcbd591f415e0cc50b45f4ea1ecbaf436bce",
+            "altText": "Męska sylwetka — Bieżnia – marsz po płaskim",
+            "status": "local-candidate"
+          },
+          "source": {
+            "libraryId": "libfile_fde3_f-605f81962b348191b2dab8f26232105b_cfec26e109e08191928ae393c4b0b138",
+            "sha256": "8b6732dad1cb26134b36076c976cf3ea73a6a792c3897b1a4a91eef0745aac41"
+          }
+        },
+        "female": {
+          "technique": {
+            "path": "src/data/exercise-images/selected/technique/treadmill_walk__default-female.webp",
+            "mimeType": "image/webp",
+            "width": 768,
+            "height": 512,
+            "sizeBytes": 22324,
+            "sha256": "82d1934817b3f918374d0bce19209d09248a6cceb44e15db8e004d12ed18a530",
+            "altText": "Żeńska sylwetka — Bieżnia – marsz po płaskim",
+            "status": "local-candidate"
+          },
+          "thumbnail": {
+            "path": "src/data/exercise-images/selected/thumbnails/treadmill_walk__default-female.webp",
+            "mimeType": "image/webp",
+            "width": 256,
+            "height": 256,
+            "sizeBytes": 5882,
+            "sha256": "676677a4ed7b2482e4e6ffb333a3e28e96374a1d90ac088707a29b6a64de1872",
+            "altText": "Żeńska sylwetka — Bieżnia – marsz po płaskim",
+            "status": "local-candidate"
+          },
+          "source": {
+            "libraryId": "libfile_fde3_f-12b62e166ca48191bb05a94125cd1e50_cfec26e109e08191928ae393c4b0b138",
+            "sha256": "91a0cfb1867e29df2e413a6744d376420cb34508e1c32bd69d453789fcdd995c"
+          }
+        }
+      },
+      "copy": {
+        "lower": "Pierwsza z pokazanych pozycji.",
+        "raised": "Druga z pokazanych pozycji.",
+        "details": "Ilustracja przedstawia przykładowy przebieg aktywności.",
+        "thumbnail": "Przykładowa pozycja."
+      }
+    },
+    {
+      "exerciseId": "treadmill_incline",
+      "variantId": "default",
+      "status": "local-candidate",
+      "labels": {
+        "lower": "FAZA 1",
+        "raised": "FAZA 2"
+      },
+      "positions": {
+        "lower": "left",
+        "raised": "right"
+      },
+      "bySex": {
+        "male": {
+          "technique": {
+            "path": "src/data/exercise-images/selected/technique/treadmill_incline__default-male.webp",
+            "mimeType": "image/webp",
+            "width": 768,
+            "height": 512,
+            "sizeBytes": 26304,
+            "sha256": "69928c24918ac87296f2bccd2673993af51e8d8ed08afb95cfde0805953a1cc7",
+            "altText": "Męska sylwetka — Bieżnia – marsz pod górę",
+            "status": "local-candidate"
+          },
+          "thumbnail": {
+            "path": "src/data/exercise-images/selected/thumbnails/treadmill_incline__default-male.webp",
+            "mimeType": "image/webp",
+            "width": 256,
+            "height": 256,
+            "sizeBytes": 6560,
+            "sha256": "f7e3c0b40a6c397006da163208e595d59c6b4de6040fafae350021ae4298ad97",
+            "altText": "Męska sylwetka — Bieżnia – marsz pod górę",
+            "status": "local-candidate"
+          },
+          "source": {
+            "libraryId": "libfile_fde3_f-3ed30fa2753c819188822cee65125442_cfec26e109e08191928ae393c4b0b138",
+            "sha256": "59618b53f57d674e69d2821e9f5413bcb447cc706b86479478fe8b0fc026fb37"
+          }
+        },
+        "female": {
+          "technique": {
+            "path": "src/data/exercise-images/selected/technique/treadmill_incline__default-female.webp",
+            "mimeType": "image/webp",
+            "width": 768,
+            "height": 512,
+            "sizeBytes": 26528,
+            "sha256": "fd1fa1a0092737af1da6fb4d67bac8a808af5326c05762af460d77fb3e6399b7",
+            "altText": "Żeńska sylwetka — Bieżnia – marsz pod górę",
+            "status": "local-candidate"
+          },
+          "thumbnail": {
+            "path": "src/data/exercise-images/selected/thumbnails/treadmill_incline__default-female.webp",
+            "mimeType": "image/webp",
+            "width": 256,
+            "height": 256,
+            "sizeBytes": 6688,
+            "sha256": "218db2412fd7409ad15a9b710a69033613b4ea878478079d7916a483293ef82e",
+            "altText": "Żeńska sylwetka — Bieżnia – marsz pod górę",
+            "status": "local-candidate"
+          },
+          "source": {
+            "libraryId": "libfile_fde3_f-a852d151be988191856bf1e7854ffe85_cfec26e109e08191928ae393c4b0b138",
+            "sha256": "ae0f866032fac3dfe79c0ba59529ee7d98e2d05bc99711b3f76c468b022bbf85"
+          }
+        }
+      },
+      "copy": {
+        "lower": "Pierwsza z pokazanych pozycji.",
+        "raised": "Druga z pokazanych pozycji.",
+        "details": "Ilustracja przedstawia przykładowy przebieg aktywności.",
+        "thumbnail": "Przykładowa pozycja."
+      }
+    },
+    {
+      "exerciseId": "treadmill_run",
+      "variantId": "default",
+      "status": "local-candidate",
+      "labels": {
+        "lower": "FAZA 1",
+        "raised": "FAZA 2"
+      },
+      "positions": {
+        "lower": "left",
+        "raised": "right"
+      },
+      "bySex": {
+        "male": {
+          "technique": {
+            "path": "src/data/exercise-images/selected/technique/treadmill_run__default-male.webp",
+            "mimeType": "image/webp",
+            "width": 768,
+            "height": 512,
+            "sizeBytes": 20166,
+            "sha256": "84549fc3321a65de0cde9a90047e2a6439bb3cbcbc5daffc3d32c0fc0e5cdd33",
+            "altText": "Męska sylwetka — Bieżnia – bieg",
+            "status": "local-candidate"
+          },
+          "thumbnail": {
+            "path": "src/data/exercise-images/selected/thumbnails/treadmill_run__default-male.webp",
+            "mimeType": "image/webp",
+            "width": 256,
+            "height": 256,
+            "sizeBytes": 5096,
+            "sha256": "51316ff193978cbf54b24cd557fca1c44107c74ca8c277777cd8fae7bb35ced8",
+            "altText": "Męska sylwetka — Bieżnia – bieg",
+            "status": "local-candidate"
+          },
+          "source": {
+            "libraryId": "libfile_fde3_f-a8a774abafb48191ba7c9c185e592c75_cfec26e109e08191928ae393c4b0b138",
+            "sha256": "1a9e73fba252529b37218ce902c92b0f4cae6e945b450ed2aac7107de9a33282"
+          }
+        },
+        "female": {
+          "technique": {
+            "path": "src/data/exercise-images/selected/technique/treadmill_run__default-female.webp",
+            "mimeType": "image/webp",
+            "width": 768,
+            "height": 512,
+            "sizeBytes": 19778,
+            "sha256": "81356d7d2a2fe5468cbf66bc9d493bf3d4ad5fa3099fdd373c84e9e4f927da00",
+            "altText": "Żeńska sylwetka — Bieżnia – bieg",
+            "status": "local-candidate"
+          },
+          "thumbnail": {
+            "path": "src/data/exercise-images/selected/thumbnails/treadmill_run__default-female.webp",
+            "mimeType": "image/webp",
+            "width": 256,
+            "height": 256,
+            "sizeBytes": 5238,
+            "sha256": "89adef84bfa4694e89e831191eab10c338d968e41ffc5b002416503366dc4fae",
+            "altText": "Żeńska sylwetka — Bieżnia – bieg",
+            "status": "local-candidate"
+          },
+          "source": {
+            "libraryId": "libfile_fde3_f-9b82730aa6e88191a82b3ab1cba89756_cfec26e109e08191928ae393c4b0b138",
+            "sha256": "aaaac833f5953534b50887b02e285aa4e730c816794a2e236eb8841e5911e685"
+          }
+        }
+      },
+      "copy": {
+        "lower": "Pierwsza z pokazanych pozycji.",
+        "raised": "Druga z pokazanych pozycji.",
+        "details": "Ilustracja przedstawia przykładowy przebieg aktywności.",
+        "thumbnail": "Przykładowa pozycja."
+      }
+    },
+    {
+      "exerciseId": "stair_climber",
+      "variantId": "default",
+      "status": "local-candidate",
+      "labels": {
+        "lower": "FAZA 1",
+        "raised": "FAZA 2"
+      },
+      "positions": {
+        "lower": "left",
+        "raised": "right"
+      },
+      "bySex": {
+        "male": {
+          "technique": {
+            "path": "src/data/exercise-images/selected/technique/stair_climber__default-male.webp",
+            "mimeType": "image/webp",
+            "width": 768,
+            "height": 512,
+            "sizeBytes": 28968,
+            "sha256": "633a0fcf0cd38b9dce7992f04b10ee89f219d8c9c199a3956765bcab3c6019ea",
+            "altText": "Męska sylwetka — Schody treningowe",
+            "status": "local-candidate"
+          },
+          "thumbnail": {
+            "path": "src/data/exercise-images/selected/thumbnails/stair_climber__default-male.webp",
+            "mimeType": "image/webp",
+            "width": 256,
+            "height": 256,
+            "sizeBytes": 7216,
+            "sha256": "ea60a11f1ab0e73d179ce5a539f9cb0f28a1296ff8239fd0048a22dfa428669e",
+            "altText": "Męska sylwetka — Schody treningowe",
+            "status": "local-candidate"
+          },
+          "source": {
+            "libraryId": "libfile_fde3_f-0327f87095a48191b639678a487404c2_cfec26e109e08191928ae393c4b0b138",
+            "sha256": "7840228c91f5809be76088533777558ff67652a3eea8ce32a2a747083efcfcc8"
+          }
+        },
+        "female": {
+          "technique": {
+            "path": "src/data/exercise-images/selected/technique/stair_climber__default-female.webp",
+            "mimeType": "image/webp",
+            "width": 768,
+            "height": 512,
+            "sizeBytes": 30012,
+            "sha256": "c5965dc8a9333f82e685b79dc3c500e7e4fb759a64fe295c4c6391de9398fce5",
+            "altText": "Żeńska sylwetka — Schody treningowe",
+            "status": "local-candidate"
+          },
+          "thumbnail": {
+            "path": "src/data/exercise-images/selected/thumbnails/stair_climber__default-female.webp",
+            "mimeType": "image/webp",
+            "width": 256,
+            "height": 256,
+            "sizeBytes": 7432,
+            "sha256": "10f21d19def2f6e50fe2c4d113caab949790c00e570156cd6b56a7a4b1890d15",
+            "altText": "Żeńska sylwetka — Schody treningowe",
+            "status": "local-candidate"
+          },
+          "source": {
+            "libraryId": "libfile_fde3_f-aed152ef93048191b247247852254adc_cfec26e109e08191928ae393c4b0b138",
+            "sha256": "9ec438ee51ca7ec33c877addc70127d17447469424e08d3d5da9d99e0d4100c4"
+          }
+        }
+      },
+      "copy": {
+        "lower": "Pierwsza z pokazanych pozycji.",
+        "raised": "Druga z pokazanych pozycji.",
+        "details": "Ilustracja przedstawia przykładowy przebieg aktywności.",
+        "thumbnail": "Przykładowa pozycja."
+      }
+    },
+    {
+      "exerciseId": "stepper",
+      "variantId": "default",
+      "status": "local-candidate",
+      "labels": {
+        "lower": "FAZA 1",
+        "raised": "FAZA 2"
+      },
+      "positions": {
+        "lower": "left",
+        "raised": "right"
+      },
+      "bySex": {
+        "male": {
+          "technique": {
+            "path": "src/data/exercise-images/selected/technique/stepper__default-male.webp",
+            "mimeType": "image/webp",
+            "width": 768,
+            "height": 512,
+            "sizeBytes": 24150,
+            "sha256": "62093b0c97ea2b032a8555d02dda209baeeaba5421c8e13b0201cb9a175b43a4",
+            "altText": "Męska sylwetka — Stepper",
+            "status": "local-candidate"
+          },
+          "thumbnail": {
+            "path": "src/data/exercise-images/selected/thumbnails/stepper__default-male.webp",
+            "mimeType": "image/webp",
+            "width": 256,
+            "height": 256,
+            "sizeBytes": 5930,
+            "sha256": "a51f611403648cb1f61dd2c483aa07a636da660a84078fc85cc3671984e5d8bb",
+            "altText": "Męska sylwetka — Stepper",
+            "status": "local-candidate"
+          },
+          "source": {
+            "libraryId": "libfile_fde3_f-63c56775b80c81919999f403fb27c518_cfec26e109e08191928ae393c4b0b138",
+            "sha256": "2355e8e1f71e68365d63accf3eca1d3f63c9291cd744370d5114af5ac49cbac9"
+          }
+        },
+        "female": {
+          "technique": {
+            "path": "src/data/exercise-images/selected/technique/stepper__default-female.webp",
+            "mimeType": "image/webp",
+            "width": 768,
+            "height": 512,
+            "sizeBytes": 24454,
+            "sha256": "80bb0374c85811335abc2817275cfe5483a1ca5bfe18895dac8d2cef77b4eb7d",
+            "altText": "Żeńska sylwetka — Stepper",
+            "status": "local-candidate"
+          },
+          "thumbnail": {
+            "path": "src/data/exercise-images/selected/thumbnails/stepper__default-female.webp",
+            "mimeType": "image/webp",
+            "width": 256,
+            "height": 256,
+            "sizeBytes": 5930,
+            "sha256": "f09986a6c4ce61c64c0c165efca8820519a46053018d936a156f21b6004b2c6d",
+            "altText": "Żeńska sylwetka — Stepper",
+            "status": "local-candidate"
+          },
+          "source": {
+            "libraryId": "libfile_fde3_f-0500d1e96c308191940f272e0be48e31_cfec26e109e08191928ae393c4b0b138",
+            "sha256": "07f787499b8c41714965886060ed1921ccac4dbccc4ae97d15c10f33667f5bcc"
+          }
+        }
+      },
+      "copy": {
+        "lower": "Pierwsza z pokazanych pozycji.",
+        "raised": "Druga z pokazanych pozycji.",
+        "details": "Ilustracja przedstawia przykładowy przebieg aktywności.",
+        "thumbnail": "Przykładowa pozycja."
+      }
+    },
+    {
+      "exerciseId": "stationary_bike",
+      "variantId": "default",
+      "status": "local-candidate",
+      "labels": {
+        "lower": "FAZA 1",
+        "raised": "FAZA 2"
+      },
+      "positions": {
+        "lower": "left",
+        "raised": "right"
+      },
+      "bySex": {
+        "male": {
+          "technique": {
+            "path": "src/data/exercise-images/selected/technique/stationary_bike__default-male.webp",
+            "mimeType": "image/webp",
+            "width": 768,
+            "height": 512,
+            "sizeBytes": 25606,
+            "sha256": "c3fc33efaee1469c5d6a5970b21be4934510939a6e90bfef8c982a6d65d8b19e",
+            "altText": "Męska sylwetka — Rower stacjonarny",
+            "status": "local-candidate"
+          },
+          "thumbnail": {
+            "path": "src/data/exercise-images/selected/thumbnails/stationary_bike__default-male.webp",
+            "mimeType": "image/webp",
+            "width": 256,
+            "height": 256,
+            "sizeBytes": 6154,
+            "sha256": "5da9e7ed7af5aeadf40e191ff9659e8518ad8119e1db4e0cae617af22476c38f",
+            "altText": "Męska sylwetka — Rower stacjonarny",
+            "status": "local-candidate"
+          },
+          "source": {
+            "libraryId": "libfile_fde3_f-a8ea7ded4ebc81918c70ab8a77160fc7_cfec26e109e08191928ae393c4b0b138",
+            "sha256": "5dc1d1998c99cbfdb0d311b3193b678e1688d00e758bca12f88ce0edaacaf6f6"
+          }
+        },
+        "female": {
+          "technique": {
+            "path": "src/data/exercise-images/selected/technique/stationary_bike__default-female.webp",
+            "mimeType": "image/webp",
+            "width": 768,
+            "height": 512,
+            "sizeBytes": 25646,
+            "sha256": "13fbda9b05bd949073687612eae6122f3fec788ab2c120a4a9a6b8dcf11e3e6f",
+            "altText": "Żeńska sylwetka — Rower stacjonarny",
+            "status": "local-candidate"
+          },
+          "thumbnail": {
+            "path": "src/data/exercise-images/selected/thumbnails/stationary_bike__default-female.webp",
+            "mimeType": "image/webp",
+            "width": 256,
+            "height": 256,
+            "sizeBytes": 6070,
+            "sha256": "fa62a2c3ca9a9c8558c98ff99dd52fc8cbba90c4251c4f4ab84f20e9c4546f82",
+            "altText": "Żeńska sylwetka — Rower stacjonarny",
+            "status": "local-candidate"
+          },
+          "source": {
+            "libraryId": "libfile_fde3_f-75af7df6aa9881919edc846b7955fe20_cfec26e109e08191928ae393c4b0b138",
+            "sha256": "0a349cfc3d6d25bd6a2aa65a5cc98e8a1d325108c9e04dcd9e01b3d6ff92b6b7"
+          }
+        }
+      },
+      "copy": {
+        "lower": "Pierwsza z pokazanych pozycji.",
+        "raised": "Druga z pokazanych pozycji.",
+        "details": "Ilustracja przedstawia przykładowy przebieg aktywności.",
+        "thumbnail": "Przykładowa pozycja."
+      }
+    },
+    {
+      "exerciseId": "spin_bike",
+      "variantId": "default",
+      "status": "local-candidate",
+      "labels": {
+        "lower": "FAZA 1",
+        "raised": "FAZA 2"
+      },
+      "positions": {
+        "lower": "left",
+        "raised": "right"
+      },
+      "bySex": {
+        "male": {
+          "technique": {
+            "path": "src/data/exercise-images/selected/technique/spin_bike__default-male.webp",
+            "mimeType": "image/webp",
+            "width": 768,
+            "height": 512,
+            "sizeBytes": 27410,
+            "sha256": "3bf5c14574b1c331fe325bf39d11ee33c34bc84580ad5371f6116cb1691cf462",
+            "altText": "Męska sylwetka — Rower spinningowy",
+            "status": "local-candidate"
+          },
+          "thumbnail": {
+            "path": "src/data/exercise-images/selected/thumbnails/spin_bike__default-male.webp",
+            "mimeType": "image/webp",
+            "width": 256,
+            "height": 256,
+            "sizeBytes": 6492,
+            "sha256": "85a1f6b89e65c039762fa4a663f73745091c78d5950201ff9e265dc860a26363",
+            "altText": "Męska sylwetka — Rower spinningowy",
+            "status": "local-candidate"
+          },
+          "source": {
+            "libraryId": "libfile_fde3_f-592eaceb6d908191a7010a1cf00b03d1_cfec26e109e08191928ae393c4b0b138",
+            "sha256": "ff77fc01b03490adca2a9a989b78bcced36ecf7a221ebbe4d480289100bf1fdc"
+          }
+        },
+        "female": {
+          "technique": {
+            "path": "src/data/exercise-images/selected/technique/spin_bike__default-female.webp",
+            "mimeType": "image/webp",
+            "width": 768,
+            "height": 512,
+            "sizeBytes": 29030,
+            "sha256": "af5f5c71df4f7ecef9955b16fb2f75e54b41e3af52f97c8946e97163d42daa4a",
+            "altText": "Żeńska sylwetka — Rower spinningowy",
+            "status": "local-candidate"
+          },
+          "thumbnail": {
+            "path": "src/data/exercise-images/selected/thumbnails/spin_bike__default-female.webp",
+            "mimeType": "image/webp",
+            "width": 256,
+            "height": 256,
+            "sizeBytes": 6652,
+            "sha256": "1fd71764ba87640d51c84e8c5d726367878ad467634debae931bf377dd5e3377",
+            "altText": "Żeńska sylwetka — Rower spinningowy",
+            "status": "local-candidate"
+          },
+          "source": {
+            "libraryId": "libfile_fde3_f-dc0e0ce7dab48191a42d48ec928497a9_cfec26e109e08191928ae393c4b0b138",
+            "sha256": "d118e69f5cc3bb20d40dce6a990d73b5e3455e88a96deab9723b7e537c95729b"
+          }
+        }
+      },
+      "copy": {
+        "lower": "Pierwsza z pokazanych pozycji.",
+        "raised": "Druga z pokazanych pozycji.",
+        "details": "Ilustracja przedstawia przykładowy przebieg aktywności.",
+        "thumbnail": "Przykładowa pozycja."
+      }
+    },
+    {
+      "exerciseId": "elliptical",
+      "variantId": "default",
+      "status": "local-candidate",
+      "labels": {
+        "lower": "FAZA 1",
+        "raised": "FAZA 2"
+      },
+      "positions": {
+        "lower": "left",
+        "raised": "right"
+      },
+      "bySex": {
+        "male": {
+          "technique": {
+            "path": "src/data/exercise-images/selected/technique/elliptical__default-male.webp",
+            "mimeType": "image/webp",
+            "width": 768,
+            "height": 512,
+            "sizeBytes": 32122,
+            "sha256": "00e9793d686638076b988232624944923db6afcd74d62ba8041874555bd93753",
+            "altText": "Męska sylwetka — Orbitrek",
+            "status": "local-candidate"
+          },
+          "thumbnail": {
+            "path": "src/data/exercise-images/selected/thumbnails/elliptical__default-male.webp",
+            "mimeType": "image/webp",
+            "width": 256,
+            "height": 256,
+            "sizeBytes": 7650,
+            "sha256": "a7714e89933b170c5fc63620d51ff3c51cdb108be6fc7f22f920ff4c78e4fdb7",
+            "altText": "Męska sylwetka — Orbitrek",
+            "status": "local-candidate"
+          },
+          "source": {
+            "libraryId": "libfile_fde3_f-9f01243f359c8191a5491dfaad865936_cfec26e109e08191928ae393c4b0b138",
+            "sha256": "f2079f610c1eaf8352780eaa32287b0c4dbd1bc9bcf369bf97e6d48878022f08"
+          }
+        },
+        "female": {
+          "technique": {
+            "path": "src/data/exercise-images/selected/technique/elliptical__default-female.webp",
+            "mimeType": "image/webp",
+            "width": 768,
+            "height": 512,
+            "sizeBytes": 32584,
+            "sha256": "e7ac6414af2b30b5e7a3ae0edda776464c8a94bb64566ce4a3247120acba23be",
+            "altText": "Żeńska sylwetka — Orbitrek",
+            "status": "local-candidate"
+          },
+          "thumbnail": {
+            "path": "src/data/exercise-images/selected/thumbnails/elliptical__default-female.webp",
+            "mimeType": "image/webp",
+            "width": 256,
+            "height": 256,
+            "sizeBytes": 8034,
+            "sha256": "c9725d652346e0956d822dbb3335ca3fa716eee60a57d2ab02643090a275bf2e",
+            "altText": "Żeńska sylwetka — Orbitrek",
+            "status": "local-candidate"
+          },
+          "source": {
+            "libraryId": "libfile_fde3_f-f52c984ffbb48191a7ea394063e086f8_cfec26e109e08191928ae393c4b0b138",
+            "sha256": "e05f09a861a2bcf6080792037e0688ecdc61f754e27653de63535d807fe1a639"
+          }
+        }
+      },
+      "copy": {
+        "lower": "Pierwsza z pokazanych pozycji.",
+        "raised": "Druga z pokazanych pozycji.",
+        "details": "Ilustracja przedstawia przykładowy przebieg aktywności.",
+        "thumbnail": "Przykładowa pozycja."
+      }
+    },
+    {
+      "exerciseId": "rowing_ergometer",
+      "variantId": "default",
+      "status": "local-candidate",
+      "labels": {
+        "lower": "FAZA 1",
+        "raised": "FAZA 2"
+      },
+      "positions": {
+        "lower": "left",
+        "raised": "right"
+      },
+      "bySex": {
+        "male": {
+          "technique": {
+            "path": "src/data/exercise-images/selected/technique/rowing_ergometer__default-male.webp",
+            "mimeType": "image/webp",
+            "width": 768,
+            "height": 512,
+            "sizeBytes": 18796,
+            "sha256": "d62470b18cf6e8d987172f69539465a366dd3cf4f308d481400477b93f96eeb3",
+            "altText": "Męska sylwetka — Ergometr wioślarski",
+            "status": "local-candidate"
+          },
+          "thumbnail": {
+            "path": "src/data/exercise-images/selected/thumbnails/rowing_ergometer__default-male.webp",
+            "mimeType": "image/webp",
+            "width": 256,
+            "height": 256,
+            "sizeBytes": 4994,
+            "sha256": "17d34076ad654ed09f7567e7b87b67de16f20fd3cb21f1fed33695e8b4219162",
+            "altText": "Męska sylwetka — Ergometr wioślarski",
+            "status": "local-candidate"
+          },
+          "source": {
+            "libraryId": "libfile_fde3_f-698ff48d4e608191b3e07362def6d2d2_cfec26e109e08191928ae393c4b0b138",
+            "sha256": "eb9af227d74d398976ccdcc74603c2bd6d7ade320aa4e7be7ff90aac0bba0034"
+          }
+        },
+        "female": {
+          "technique": {
+            "path": "src/data/exercise-images/selected/technique/rowing_ergometer__default-female.webp",
+            "mimeType": "image/webp",
+            "width": 768,
+            "height": 512,
+            "sizeBytes": 18806,
+            "sha256": "5318f29959e31b717eaaeb94cc5aca0979554865dc50e290beab103a49ee47d7",
+            "altText": "Żeńska sylwetka — Ergometr wioślarski",
+            "status": "local-candidate"
+          },
+          "thumbnail": {
+            "path": "src/data/exercise-images/selected/thumbnails/rowing_ergometer__default-female.webp",
+            "mimeType": "image/webp",
+            "width": 256,
+            "height": 256,
+            "sizeBytes": 5050,
+            "sha256": "9a802634ba2b9e3df1d47b3af086d144102c49f3a46fef790522466039989094",
+            "altText": "Żeńska sylwetka — Ergometr wioślarski",
+            "status": "local-candidate"
+          },
+          "source": {
+            "libraryId": "libfile_fde3_f-80c2853564008191befe76906eb12326_cfec26e109e08191928ae393c4b0b138",
+            "sha256": "2210e65a51af00a00a3053b4dd35fbfc1c2bc03a1425fe37a0138de468cf47fe"
+          }
+        }
+      },
+      "copy": {
+        "lower": "Pierwsza z pokazanych pozycji.",
+        "raised": "Druga z pokazanych pozycji.",
+        "details": "Ilustracja przedstawia przykładowy przebieg aktywności.",
+        "thumbnail": "Przykładowa pozycja."
+      }
+    },
+    {
+      "exerciseId": "outdoor_walk",
+      "variantId": "default",
+      "status": "local-candidate",
+      "labels": {
+        "lower": "FAZA 1",
+        "raised": "FAZA 2"
+      },
+      "positions": {
+        "lower": "left",
+        "raised": "right"
+      },
+      "bySex": {
+        "male": {
+          "technique": {
+            "path": "src/data/exercise-images/selected/technique/outdoor_walk__default-male.webp",
+            "mimeType": "image/webp",
+            "width": 768,
+            "height": 512,
+            "sizeBytes": 12230,
+            "sha256": "3619cc4020512e096a2b7046c5ac2e06801b33382c416fdbe91b468f897794fd",
+            "altText": "Męska sylwetka — Marsz na zewnątrz",
+            "status": "local-candidate"
+          },
+          "thumbnail": {
+            "path": "src/data/exercise-images/selected/thumbnails/outdoor_walk__default-male.webp",
+            "mimeType": "image/webp",
+            "width": 256,
+            "height": 256,
+            "sizeBytes": 3452,
+            "sha256": "8404f58db7cd613d1a47ced71251ef125b626fdf3234cd5bd13bc1747432907c",
+            "altText": "Męska sylwetka — Marsz na zewnątrz",
+            "status": "local-candidate"
+          },
+          "source": {
+            "libraryId": "libfile_fde3_f-b00b6dd649f88191943095438b9ef503_cfec26e109e08191928ae393c4b0b138",
+            "sha256": "dbf3c57da2a37c94cf56b2d6f44420c0eddfd88c0820330769d5b98516905d96"
+          }
+        },
+        "female": {
+          "technique": {
+            "path": "src/data/exercise-images/selected/technique/outdoor_walk__default-female.webp",
+            "mimeType": "image/webp",
+            "width": 768,
+            "height": 512,
+            "sizeBytes": 12532,
+            "sha256": "effbfb0b4ec0310972d57ddbc7fcb4301afb239877842d64774ddb374a55d2a6",
+            "altText": "Żeńska sylwetka — Marsz na zewnątrz",
+            "status": "local-candidate"
+          },
+          "thumbnail": {
+            "path": "src/data/exercise-images/selected/thumbnails/outdoor_walk__default-female.webp",
+            "mimeType": "image/webp",
+            "width": 256,
+            "height": 256,
+            "sizeBytes": 3544,
+            "sha256": "2194a310fd017b72846696d8b76e5a758d582e35af84d9f5d95518ddba98e14f",
+            "altText": "Żeńska sylwetka — Marsz na zewnątrz",
+            "status": "local-candidate"
+          },
+          "source": {
+            "libraryId": "libfile_fde3_f-974e7e3df48c819186ec2d45e85af0a4_cfec26e109e08191928ae393c4b0b138",
+            "sha256": "a695df05332a72b46dde4c3f329a9db9be31e368af3bdfd042aff98b2c89edef"
+          }
+        }
+      },
+      "copy": {
+        "lower": "Pierwsza z pokazanych pozycji.",
+        "raised": "Druga z pokazanych pozycji.",
+        "details": "Ilustracja przedstawia przykładowy przebieg aktywności.",
+        "thumbnail": "Przykładowa pozycja."
+      }
+    },
+    {
+      "exerciseId": "outdoor_run",
+      "variantId": "default",
+      "status": "local-candidate",
+      "labels": {
+        "lower": "FAZA 1",
+        "raised": "FAZA 2"
+      },
+      "positions": {
+        "lower": "left",
+        "raised": "right"
+      },
+      "bySex": {
+        "male": {
+          "technique": {
+            "path": "src/data/exercise-images/selected/technique/outdoor_run__default-male.webp",
+            "mimeType": "image/webp",
+            "width": 768,
+            "height": 512,
+            "sizeBytes": 11800,
+            "sha256": "9b887d1d0818331c7e99ab89544d37df6f46bade1ad4f1131b6c2c20475d1967",
+            "altText": "Męska sylwetka — Bieg na zewnątrz",
+            "status": "local-candidate"
+          },
+          "thumbnail": {
+            "path": "src/data/exercise-images/selected/thumbnails/outdoor_run__default-male.webp",
+            "mimeType": "image/webp",
+            "width": 256,
+            "height": 256,
+            "sizeBytes": 3148,
+            "sha256": "f3a5d9663cd2bb619ed8c1de6c6665ec7c59726eaac4db80dd486dc99a29c807",
+            "altText": "Męska sylwetka — Bieg na zewnątrz",
+            "status": "local-candidate"
+          },
+          "source": {
+            "libraryId": "libfile_fde3_f-648ea59f4424819180b369b7ab76a10e_cfec26e109e08191928ae393c4b0b138",
+            "sha256": "bcf6d317a07798704cc30b1e01207dea18666b3df8d3ed8cbfcc4a81ec96e86a"
+          }
+        },
+        "female": {
+          "technique": {
+            "path": "src/data/exercise-images/selected/technique/outdoor_run__default-female.webp",
+            "mimeType": "image/webp",
+            "width": 768,
+            "height": 512,
+            "sizeBytes": 11720,
+            "sha256": "1d7d3d1cdb7ce93a478c2ccd2417a406108d3bead8ffe21dc14f94d368b3ae1c",
+            "altText": "Żeńska sylwetka — Bieg na zewnątrz",
+            "status": "local-candidate"
+          },
+          "thumbnail": {
+            "path": "src/data/exercise-images/selected/thumbnails/outdoor_run__default-female.webp",
+            "mimeType": "image/webp",
+            "width": 256,
+            "height": 256,
+            "sizeBytes": 3158,
+            "sha256": "2f295a304c71bf4a677260a3d4fbd4750e57b99d1658c7b555dbc739f2d7b83a",
+            "altText": "Żeńska sylwetka — Bieg na zewnątrz",
+            "status": "local-candidate"
+          },
+          "source": {
+            "libraryId": "libfile_fde3_f-dbada7ec901081919ab98e1e50ce0409_cfec26e109e08191928ae393c4b0b138",
+            "sha256": "2377ab9cc4707fce6ab4e2122d704e193bcc836567b2d27a942225068374ab61"
+          }
+        }
+      },
+      "copy": {
+        "lower": "Pierwsza z pokazanych pozycji.",
+        "raised": "Druga z pokazanych pozycji.",
+        "details": "Ilustracja przedstawia przykładowy przebieg aktywności.",
+        "thumbnail": "Przykładowa pozycja."
+      }
+    },
+    {
+      "exerciseId": "outdoor_cycling",
+      "variantId": "default",
+      "status": "local-candidate",
+      "labels": {
+        "lower": "FAZA 1",
+        "raised": "FAZA 2"
+      },
+      "positions": {
+        "lower": "left",
+        "raised": "right"
+      },
+      "bySex": {
+        "male": {
+          "technique": {
+            "path": "src/data/exercise-images/selected/technique/outdoor_cycling__default-male.webp",
+            "mimeType": "image/webp",
+            "width": 768,
+            "height": 512,
+            "sizeBytes": 27454,
+            "sha256": "ed83cd76cda1b588e913c71efabccc81ce8b548bcae7e50f40e1e2687cbddc5d",
+            "altText": "Męska sylwetka — Jazda na rowerze",
+            "status": "local-candidate"
+          },
+          "thumbnail": {
+            "path": "src/data/exercise-images/selected/thumbnails/outdoor_cycling__default-male.webp",
+            "mimeType": "image/webp",
+            "width": 256,
+            "height": 256,
+            "sizeBytes": 7438,
+            "sha256": "7e31bffa5c943f6074803178320e0ad809ac8d377364d7ca8081faaef5f29c9a",
+            "altText": "Męska sylwetka — Jazda na rowerze",
+            "status": "local-candidate"
+          },
+          "source": {
+            "libraryId": "libfile_fde3_f-b505a4c33f48819192800c79a9a66d75_cfec26e109e08191928ae393c4b0b138",
+            "sha256": "dac33d8f16e4042357c2b112746f134bd213ac9ebdcd01a9b052e675d73221d9"
+          }
+        },
+        "female": {
+          "technique": {
+            "path": "src/data/exercise-images/selected/technique/outdoor_cycling__default-female.webp",
+            "mimeType": "image/webp",
+            "width": 768,
+            "height": 512,
+            "sizeBytes": 26760,
+            "sha256": "d8bec74d3af01ef1f73e4956f0a4adae61b68b7738b67be01d2120fbd9f8fedb",
+            "altText": "Żeńska sylwetka — Jazda na rowerze",
+            "status": "local-candidate"
+          },
+          "thumbnail": {
+            "path": "src/data/exercise-images/selected/thumbnails/outdoor_cycling__default-female.webp",
+            "mimeType": "image/webp",
+            "width": 256,
+            "height": 256,
+            "sizeBytes": 7428,
+            "sha256": "07617ec8af69823fa0c78ce6f9db21b9a1c8ba719564a1a2689cbd3316cabeed",
+            "altText": "Żeńska sylwetka — Jazda na rowerze",
+            "status": "local-candidate"
+          },
+          "source": {
+            "libraryId": "libfile_fde3_f-aa039bec096081919fc2f0c07dad6c75_cfec26e109e08191928ae393c4b0b138",
+            "sha256": "c55049df507555b0bae121f15f83557b427c7be0ecd15dddbae2afa0e87c8f11"
+          }
+        }
+      },
+      "copy": {
+        "lower": "Pierwsza z pokazanych pozycji.",
+        "raised": "Druga z pokazanych pozycji.",
+        "details": "Ilustracja przedstawia przykładowy przebieg aktywności.",
+        "thumbnail": "Przykładowa pozycja."
+      }
+    },
+    {
+      "exerciseId": "outdoor_stairs",
+      "variantId": "default",
+      "status": "local-candidate",
+      "labels": {
+        "lower": "FAZA 1",
+        "raised": "FAZA 2"
+      },
+      "positions": {
+        "lower": "left",
+        "raised": "right"
+      },
+      "bySex": {
+        "male": {
+          "technique": {
+            "path": "src/data/exercise-images/selected/technique/outdoor_stairs__default-male.webp",
+            "mimeType": "image/webp",
+            "width": 768,
+            "height": 512,
+            "sizeBytes": 12312,
+            "sha256": "585085f95f932d212234a7141f522c08c4e1062142e43abdfb50773fb80694ab",
+            "altText": "Męska sylwetka — Wchodzenie po schodach",
+            "status": "local-candidate"
+          },
+          "thumbnail": {
+            "path": "src/data/exercise-images/selected/thumbnails/outdoor_stairs__default-male.webp",
+            "mimeType": "image/webp",
+            "width": 256,
+            "height": 256,
+            "sizeBytes": 3392,
+            "sha256": "59e4cf6a2732ca4e143a57c59a139b89acf68b12ea468cc4e96e101e38ba2057",
+            "altText": "Męska sylwetka — Wchodzenie po schodach",
+            "status": "local-candidate"
+          },
+          "source": {
+            "libraryId": "libfile_fde3_f-7ab7fd23dbbc8191903c420440bb8a2e_cfec26e109e08191928ae393c4b0b138",
+            "sha256": "cb218391b5e0cf49bed26b21e7a6143ef2edf8668fa3aef45010f3cf1b2aea82"
+          }
+        },
+        "female": {
+          "technique": {
+            "path": "src/data/exercise-images/selected/technique/outdoor_stairs__default-female.webp",
+            "mimeType": "image/webp",
+            "width": 768,
+            "height": 512,
+            "sizeBytes": 12102,
+            "sha256": "54acc4170c176aadbb51962902b4a62b1e0dbdebd618f5a3fe5a4b22fd67a9dd",
+            "altText": "Żeńska sylwetka — Wchodzenie po schodach",
+            "status": "local-candidate"
+          },
+          "thumbnail": {
+            "path": "src/data/exercise-images/selected/thumbnails/outdoor_stairs__default-female.webp",
+            "mimeType": "image/webp",
+            "width": 256,
+            "height": 256,
+            "sizeBytes": 3282,
+            "sha256": "22cb0ab009a2a25e394c4d76472f806f92cbfcc05afa9aef707a3bd4e8e34ec7",
+            "altText": "Żeńska sylwetka — Wchodzenie po schodach",
+            "status": "local-candidate"
+          },
+          "source": {
+            "libraryId": "libfile_fde3_f-5fade98c4780819185351799535b7a23_cfec26e109e08191928ae393c4b0b138",
+            "sha256": "e7bb3bc96dc4542748924de50c380bb1aa09aac1a25e2e228e10388bf93a448a"
+          }
+        }
+      },
+      "copy": {
+        "lower": "Pierwsza z pokazanych pozycji.",
+        "raised": "Druga z pokazanych pozycji.",
+        "details": "Ilustracja przedstawia przykładowy przebieg aktywności.",
+        "thumbnail": "Przykładowa pozycja."
+      }
+    },
+    {
+      "exerciseId": "jump_rope",
+      "variantId": "default",
+      "status": "local-candidate",
+      "labels": {
+        "lower": "FAZA 1",
+        "raised": "FAZA 2"
+      },
+      "positions": {
+        "lower": "left",
+        "raised": "right"
+      },
+      "bySex": {
+        "male": {
+          "technique": {
+            "path": "src/data/exercise-images/selected/technique/jump_rope__default-male.webp",
+            "mimeType": "image/webp",
+            "width": 768,
+            "height": 512,
+            "sizeBytes": 13860,
+            "sha256": "74c28aa876e819c2710861c184ee43e8a9f356822cb114adf46ba3d566d7f277",
+            "altText": "Męska sylwetka — Skakanie na skakance",
+            "status": "local-candidate"
+          },
+          "thumbnail": {
+            "path": "src/data/exercise-images/selected/thumbnails/jump_rope__default-male.webp",
+            "mimeType": "image/webp",
+            "width": 256,
+            "height": 256,
+            "sizeBytes": 4068,
+            "sha256": "0cd622c652871cd9ba016c4056a00ea5e5ef10165b3fefc636620cacc466be36",
+            "altText": "Męska sylwetka — Skakanie na skakance",
+            "status": "local-candidate"
+          },
+          "source": {
+            "libraryId": "libfile_fde3_f-14f31462f894819183159dfaba849f94_cfec26e109e08191928ae393c4b0b138",
+            "sha256": "cea24188176d0a26b073ab947b0eb35ac7aab7b257be21024b33d42f280fa7e8"
+          }
+        },
+        "female": {
+          "technique": {
+            "path": "src/data/exercise-images/selected/technique/jump_rope__default-female.webp",
+            "mimeType": "image/webp",
+            "width": 768,
+            "height": 512,
+            "sizeBytes": 13694,
+            "sha256": "25cbe7e4826ae0fb817ee257a14465fff3140e3daaa52188500d7eb41091dafd",
+            "altText": "Żeńska sylwetka — Skakanie na skakance",
+            "status": "local-candidate"
+          },
+          "thumbnail": {
+            "path": "src/data/exercise-images/selected/thumbnails/jump_rope__default-female.webp",
+            "mimeType": "image/webp",
+            "width": 256,
+            "height": 256,
+            "sizeBytes": 3828,
+            "sha256": "c483120a9eaed8a6c4cf3e7ac9595be2635232826f8edb4fd3d09948c28dc218",
+            "altText": "Żeńska sylwetka — Skakanie na skakance",
+            "status": "local-candidate"
+          },
+          "source": {
+            "libraryId": "libfile_fde3_f-540662d4d3008191aeb9b5097a7e0de5_cfec26e109e08191928ae393c4b0b138",
+            "sha256": "b9a87f7c1978e8e567bc5a2ff7325f63cad355510529963ab4a8c5a3c8bd4398"
+          }
+        }
+      },
+      "copy": {
+        "lower": "Pierwsza z pokazanych pozycji.",
+        "raised": "Druga z pokazanych pozycji.",
+        "details": "Ilustracja przedstawia przykładowy przebieg aktywności.",
+        "thumbnail": "Przykładowa pozycja."
+      }
+    },
+    {
+      "exerciseId": "stretching_static",
+      "variantId": "default",
+      "status": "local-candidate",
+      "labels": {
+        "lower": "FAZA 1",
+        "raised": "FAZA 2"
+      },
+      "positions": {
+        "lower": "left",
+        "raised": "right"
+      },
+      "bySex": {
+        "male": {
+          "technique": {
+            "path": "src/data/exercise-images/selected/technique/stretching_static__default-male.webp",
+            "mimeType": "image/webp",
+            "width": 768,
+            "height": 512,
+            "sizeBytes": 14086,
+            "sha256": "b514e23e9be60686b32cae3fb2c884e71319c32da5c02ac7438f833ce88fb75b",
+            "altText": "Męska sylwetka — Rozciąganie statyczne: przykład rozciągania łydki",
+            "status": "local-candidate"
+          },
+          "thumbnail": {
+            "path": "src/data/exercise-images/selected/thumbnails/stretching_static__default-male.webp",
+            "mimeType": "image/webp",
+            "width": 256,
+            "height": 256,
+            "sizeBytes": 4114,
+            "sha256": "338c9c987e58d29bc6956706aaf3ffc11b016675e79a77809bbee6c911ae4ed1",
+            "altText": "Męska sylwetka — Rozciąganie statyczne: przykład rozciągania łydki",
+            "status": "local-candidate"
+          },
+          "source": {
+            "libraryId": "libfile_fde3_f-d128786d6ab0819185865b0a65f51cc5_cfec26e109e08191928ae393c4b0b138",
+            "sha256": "661a78afe933a0d63cc1d09a5e9806b59e3bf221cf2f976ccc50db060d9a2722"
+          }
+        },
+        "female": {
+          "technique": {
+            "path": "src/data/exercise-images/selected/technique/stretching_static__default-female.webp",
+            "mimeType": "image/webp",
+            "width": 768,
+            "height": 512,
+            "sizeBytes": 13704,
+            "sha256": "ba8b00a135b11874e12f38793c8c35d08c0962420a6d93325bcd010544629eb9",
+            "altText": "Żeńska sylwetka — Rozciąganie statyczne: przykład rozciągania łydki",
+            "status": "local-candidate"
+          },
+          "thumbnail": {
+            "path": "src/data/exercise-images/selected/thumbnails/stretching_static__default-female.webp",
+            "mimeType": "image/webp",
+            "width": 256,
+            "height": 256,
+            "sizeBytes": 3960,
+            "sha256": "89f551932a05d79f6cbfd8522f744de90961c558084883e04ecf1c30f70cd94f",
+            "altText": "Żeńska sylwetka — Rozciąganie statyczne: przykład rozciągania łydki",
+            "status": "local-candidate"
+          },
+          "source": {
+            "libraryId": "libfile_fde3_f-36def295b5d48191b5ab2d8cf6960091_cfec26e109e08191928ae393c4b0b138",
+            "sha256": "dc06e0f9f7da0cb96f479757f37751096a7850d9c713fad08cffc6d65d7a15ce"
+          }
+        }
+      },
+      "copy": {
+        "lower": "Pierwsza z pokazanych pozycji.",
+        "raised": "Druga z pokazanych pozycji.",
+        "details": "Przykład: rozciąganie łydki przy ścianie. Kategoria obejmuje także inne formy rozciągania.",
+        "thumbnail": "Przykładowa pozycja."
+      }
+    }
+  ]
+}

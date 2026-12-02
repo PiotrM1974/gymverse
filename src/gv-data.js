@@ -1,5 +1,6 @@
-import { DRAFT_KEY as PROGRAM_DRAFT_KEY, validateWorkingDrafts } from './features/plans/program-drafts.js';
-import { validateSessionContext } from './features/plans/history-context.js';
+import { DRAFT_KEY as PROGRAM_DRAFT_KEY, validateWorkingDrafts } from './features/plans/program-drafts.js?v=67';
+import { exerciseDuration } from './exercise/catalog-expansion.js';
+import { validateSessionContext } from './features/plans/history-context.js?v=62';
 const LEGACY_KEYS = new Set([
   'gymverse_schema', 'gymverse_history', 'gymverse_active', 'gymverse_plans',
   'gymverse_custom', 'gymverse_body', 'gymverse_last_weights', 'gymverse_rest',
@@ -124,8 +125,10 @@ export async function inspectLegacySnapshot(snapshot, validationOptions = {}) {
         if (!isPlainObject(set) || typeof set.exerciseId !== 'string' || (Object.hasOwn(set, 'variantId') && (typeof set.variantId !== 'string' || !set.variantId.trim())) || !Number.isFinite(Number(set.weight)) || Number(set.weight) < 0 || !Number.isInteger(Number(set.reps)) || Number(set.reps) <= 0) add(anomalies, 'INVALID_SERIES');
         else if (validationOptions.strictExerciseCatalog) {
           const exerciseId = (validationOptions.exerciseIdMap || {})[set.exerciseId] || set.exerciseId;
+          const duration = exerciseDuration(exerciseId);
           if (!Object.hasOwn(exerciseCatalog, exerciseId)) { if (set.unmappedExercise !== true) add(anomalies, 'EXERCISE_UNKNOWN'); }
-          else if (Number(set.weight) === 0 && !bodyweightExercises.has(exerciseId)) add(anomalies, 'SERIES_WEIGHT_MODE_INVALID');
+          else if (duration ? Number(set.weight) !== 0 || Number(set.reps) > duration.max
+            : Number(set.weight) === 0 && !bodyweightExercises.has(exerciseId)) add(anomalies, 'SERIES_WEIGHT_MODE_INVALID');
         }
       });
     });

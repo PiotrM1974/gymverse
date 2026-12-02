@@ -7,7 +7,9 @@ describe('full catalog anatomy metadata', () => {
   it('has one explicit entry for every catalog exercise and variant', () => {
     expect(EXERCISE_CATALOG).toHaveLength(31);
     expect(EXERCISE_VARIANTS).toHaveLength(4);
-    expect(Object.keys(FULL_CATALOG_ATLAS_MAP)).toHaveLength(35);
+    expect(Object.keys(FULL_CATALOG_ATLAS_MAP)).toHaveLength(44);
+    expect(FULL_CATALOG_ATLAS_MAP.calf_raise_standing.primary).toContain('CALVES_LEFT');
+    expect(FULL_CATALOG_ATLAS_MAP.plank.primary).toContain('CORE_LEFT');
     expect(validateFullCatalogAtlasMap()).toEqual({ valid: true, errors: [] });
   });
 

@@ -3,6 +3,7 @@ import { runInNewContext, Script } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { EXERCISE_VARIANTS } from '../../src/exercise/catalog.js';
 import { EXERCISE_ATLAS_MAP } from '../../src/data/anatomy/atlas-data.js';
+import { exerciseDuration } from '../../src/exercise/catalog-expansion.js';
 
 const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
 
@@ -35,7 +36,7 @@ function declaration(source, name) {
 
 function evaluate(name, prelude, expression) {
   const code = `${prelude}\n${declaration(html, name)}\n${expression}`;
-  return runInNewContext(code, { Date, Math, Number, String, Object, Array, Set, isFinite, structuredClone: value => JSON.parse(JSON.stringify(value)) });
+  return runInNewContext(code, { Date, Math, Number, String, Object, Array, Set, isFinite, exerciseDuration, structuredClone: value => JSON.parse(JSON.stringify(value)) });
 }
 
 describe('inline helpers characterize current behavior', () => {
@@ -111,13 +112,17 @@ describe('inline helpers characterize current behavior', () => {
 
   it('recalcSession keeps legacy volume distinct from the sum of entered weights', () => {
     const prelude = 'const BW = new Set(); const body = []; const isBW = () => false; const bodyAt = () => 0; '
-      + declaration(html, 'const setLoad');
+      + declaration(html, 'const setLoad') + '\n' + declaration(html, 'const strengthReps');
     const cases = [
       { details: [{ exerciseId: 'leg_press', variantId: 'high_feet', weight: 85, reps: 10 }], volume: 850, reps: 10 },
       { details: [
         { exerciseId: 'leg_press', variantId: 'high_feet', weight: 85, reps: 10 },
         { exerciseId: 'leg_press', variantId: 'default', weight: 80, reps: 8 }
       ], volume: 1490, reps: 18 },
+      { details: [
+        { exerciseId: 'treadmill_incline', weight: 0, reps: 30 },
+        { exerciseId: 'plank', weight: 0, reps: 45 }
+      ], volume: 0, reps: 0 },
       { details: [], volume: 0, reps: 0 }
     ];
     for (const { details, volume, reps } of cases) {

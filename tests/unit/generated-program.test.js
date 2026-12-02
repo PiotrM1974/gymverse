@@ -1,8 +1,9 @@
 import {test,expect} from 'vitest';
 import {createGeneratedProgramDraft} from '../../src/features/plans/generated-program.js';
 import {generatePlan} from '../../src/features/plans/generator.js';
-import {EXERCISE_CATALOG} from '../../src/exercise/catalog.js';
+import {EXERCISE_CATALOG,getRuntimeExerciseCatalog} from '../../src/exercise/catalog.js';
 import {commitProgramDraft} from '../../src/features/plans/program-editor.js';
+import {readWorkingDrafts} from '../../src/features/plans/program-drafts.js';
 const attributes={age:34,experience:'beginner',equipment:['machines','dumbbells','bench','cables'],restrictions:[],trainingGoal:'fitness'};
 const state={activeProfileId:'p',profiles:[{id:'p',attributes,data:{}}]};
 test.each([1,2,3,4,5,6])('real generator %i days commits as one unassigned program',async count=>{
@@ -23,4 +24,14 @@ test('rejects duplicate and colliding generated identifiers',()=>{
  const p={id:'x',title:'X',exercises:[{key:'bench_flat',sets:3,target:'8'}]};
  expect(()=>createGeneratedProgramDraft(state,[],{ok:true,plans:[p,p]},{})).toThrow();
  expect(()=>createGeneratedProgramDraft(state,[p],{ok:true,plans:[p]},{})).toThrow();
+});
+
+test('recovers cardio settings and the planned stair-climber duration from a generated draft', () => {
+ const answers = { daysPerWeek: 3, cardioId: 'stair_climber', cardioMinutes: 15 };
+ const result = generatePlan({ profile: attributes, preferences: answers, catalog: getRuntimeExerciseCatalog() });
+ const draft = createGeneratedProgramDraft(state, [], result, answers);
+ const value = { version: 1, items: [{ id: 'cardio-draft', revision: 'rev-1', draft, selected: draft.dayPlanIds[0], custom: {}, baseCustom: {} }] };
+ const restored = readWorkingDrafts(JSON.stringify(value)).items[0].draft;
+ expect(restored.generatorAnswers).toEqual(answers);
+ expect(restored.plans.every(day => day.exercises.at(-1).target === '15')).toBe(true);
 });
