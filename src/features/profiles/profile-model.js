@@ -1,4 +1,4 @@
-import { DRAFT_KEY, readWorkingDrafts } from '../plans/program-drafts.js?v=66';
+import { DRAFT_KEY, readWorkingDrafts, versionWorkingDrafts } from '../plans/program-drafts.js?v=71';
 const withoutProgramDrafts = snapshot => { if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) return snapshot; const { gymverse_program_drafts_v1, ...profileData } = snapshot; return profileData; };
 import { validatePlanPrograms } from '../plans/programs.js';
 const PROFILE_STATE_KEY = 'gymverse_profiles_v1';
@@ -140,7 +140,7 @@ export function switchProfile(state, currentSnapshot, targetId, options = {}) {
 
 export function deleteProfile(state, profileId, currentSnapshot) {
   const drafts=currentSnapshot?.[DRAFT_KEY];
-  const cleanup=drafts==null?{}:{[DRAFT_KEY]:{version:1,items:readWorkingDrafts(drafts).items.filter(item=>item.draft.profileId!==profileId)}};
+  const cleanup=drafts==null?{}:{[DRAFT_KEY]:versionWorkingDrafts({items:readWorkingDrafts(drafts).items.filter(item=>item.draft.profileId!==profileId)})};
   currentSnapshot=withoutProgramDrafts(currentSnapshot);
   validateProfileState(state);
   if (state.profiles.length <= 1) throw new Error('LAST_PROFILE');

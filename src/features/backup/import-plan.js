@@ -1,4 +1,4 @@
-import { DRAFT_KEY, readWorkingDrafts } from '../plans/program-drafts.js?v=66';
+import { DRAFT_KEY, readWorkingDrafts, versionWorkingDrafts } from '../plans/program-drafts.js?v=71';
 // Compare source metrics rather than derived totals and catalog display names.
 function legacySessionFingerprint(session) {
   const value=structuredClone(session);delete value.id;
@@ -9,7 +9,7 @@ function legacySessionFingerprint(session) {
   }
   return canonical(value);
 }
-import { PROFILE_DATA_KEYS, readProfileState } from '../profiles/profile-model.js?v=66';
+import { PROFILE_DATA_KEYS, readProfileState } from '../profiles/profile-model.js?v=71';
 import { validatePlanPrograms } from '../plans/programs.js';
 const clone = value => structuredClone(value);
 const canonical = value => Array.isArray(value) ? '[' + value.map(canonical).join(',') + ']' : value && typeof value === 'object' ? '{' + Object.keys(value).sort().map(k => JSON.stringify(k)+':'+canonical(value[k])).join(',') + '}' : JSON.stringify(value);
@@ -127,7 +127,7 @@ export function planBackupImport(current, incoming, options={}) {
       if(!prior)work.items.push(clone(item));
       else if(canonical(prior)!==canonical(item))mark(item.draft.profileId,'program-draft',item.id);
     }
-    snapshot[DRAFT_KEY]=work;
+    snapshot[DRAFT_KEY]=versionWorkingDrafts(work);
   }
   return {requiresAssignment:false,isEmpty,mode:isEmpty&&source?'restore':'merge',stats,conflicts,snapshot,profileOverview:imported.profiles.map(p=>({id:p.id,name:p.name||'Przypisany profil',sessions:parse(p.data,'gymverse_history',[]).length,plans:parse(p.data,'gymverse_plans',[]).length,programs:p.planPrograms?.programs.length||0})),sourceProfileId:source?.activeProfileId,ambiguousDefault:!!source?.profiles.some(p=>p.id==='legacy-default-profile' && local.profiles.some(v=>v.id===p.id))};
 }

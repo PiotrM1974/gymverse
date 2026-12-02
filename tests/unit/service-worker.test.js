@@ -95,6 +95,16 @@ describe('service worker cache safety', () => {
     expect(harness.claimCalls).toBe(0);
   });
 
+  it('precaches the updated editor module graph and picker for offline use', async () => {
+    const harness=createWorkerHarness();let installation;harness.listeners.install({waitUntil: promise => {installation=promise;}});await installation;
+    const scope='https://gymverse.test/gymverse/';const pending=['src/features/plans/program-editor-ui.js?v=71','src/features/plans/exercise-picker.js'].map(path=>new URL(path,scope));const visited=new Set();
+    while(pending.length){const url=pending.pop();if(visited.has(url.href))continue;visited.add(url.href);expect(harness.entries.has(url.href), 'missing offline module '+url.href).toBe(true);
+      const code=readFileSync(new URL('../../'+url.pathname.slice('/gymverse/'.length),import.meta.url),'utf8');
+      for(const match of code.matchAll(/^\s*import\s+(?:[^'"\n]*?\s+from\s+)?['"](\.[^'"]+)['"]/gm))pending.push(new URL(match[1],url));
+    }
+    expect(harness.added).toContain('src/ui/signal.css?v=70');
+  });
+
   it('precaches the cardio registry and every silhouette image', async () => {
     const harness = createWorkerHarness();
     let installation;
@@ -121,7 +131,7 @@ describe('service worker cache safety', () => {
     let installation;
     harness.listeners.install({ waitUntil: promise => { installation = promise; } });
     await installation;
-    expect(harness.opened).toContain('gymverse-v69');
+    expect(harness.opened).toContain('gymverse-v71');
     expect(harness.added).toContain('src/features/plans/progression.js');
     expect(harness.added).toContain('src/ui/signal.css?v=62');
     expect(harness.added).toContain('src/ui/fonts/manrope-latin-variable.woff2');
@@ -171,7 +181,7 @@ describe('service worker cache safety', () => {
       let installation;
       harness.listeners.install({ waitUntil: promise => { installation = promise; } });
       await installation;
-      expect(harness.opened).toContain('gymverse-v69');
+      expect(harness.opened).toContain('gymverse-v71');
       expect(harness.added).toContain('src/features/plans/progression.js');
       expect(harness.added).toContain('src/data/exercise-presentations/release-registry.json');
       expect(harness.added.filter(url => url.startsWith('src/data/exercise-images/selected/technique/'))).toHaveLength(98);
@@ -211,7 +221,7 @@ describe('service worker cache safety', () => {
     let installation;
     harness.listeners.install({ waitUntil: promise => { installation = promise; } });
     await expect(installation).rejects.toThrow('failed to cache');
-      expect(harness.opened).toContain('gymverse-v69');
+      expect(harness.opened).toContain('gymverse-v71');
     expect(harness.deleted).toEqual([]);
     expect(harness.skipWaitingCalls).toBe(0);
   });

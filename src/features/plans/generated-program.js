@@ -1,4 +1,4 @@
-import {createProgramDraft} from './program-editor.js?v=66';
+import {createProgramDraft} from './program-editor.js?v=71';
 // Adapt records only. Exercise selection and training rules remain owned by generator.js.
 export function createGeneratedProgramDraft(state,plans,result,answers){
  if(!result?.ok||!Array.isArray(result.plans)||result.plans.length<1||result.plans.length>6)throw Error('GENERATED_PROGRAM_INVALID');

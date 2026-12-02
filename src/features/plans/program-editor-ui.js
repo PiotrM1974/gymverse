@@ -1,6 +1,6 @@
 import { archivedProgramDayIds } from './programs.js';
-import { DRAFT_KEY, readWorkingDrafts, saveWorkingDraft, removeWorkingDraft } from './program-drafts.js?v=66';
-import { createProgramDraft, addDraftDay, attachDraftDay, commitProgramDraft } from './program-editor.js?v=66';
+import { DRAFT_KEY, readWorkingDrafts, saveWorkingDraft, removeWorkingDraft } from './program-drafts.js?v=71';
+import { createProgramDraft, addDraftDay, attachDraftDay, commitProgramDraft, deleteProgramDraft } from './program-editor.js?v=71';
 
 export function createProgramEditorUI(api) {
   let draft = null, selected = null, editing = false, busy = false, review = false;
@@ -52,15 +52,15 @@ export function createProgramEditorUI(api) {
     const day = draft.plans.find(item => item.id === selected);
     const profile = draft.baseState.profiles.find(item => item.id === draft.profileId);
     const occupied = new Set((profile.planPrograms?.programs || []).filter(item=>item.id!==draft.programId).flatMap(item=>item.dayPlanIds));
-    const available = draft.plans.filter(item=>!occupied.has(item.id)&&!draft.dayPlanIds.includes(item.id)&&!archivedProgramDayIds(profile).has(item.id));
+    const available = draft.plans.filter(item=>!occupied.has(item.id)&&!draft.dayPlanIds.includes(item.id)&&!(draft.deletedDayIds||[]).includes(item.id)&&!archivedProgramDayIds(profile).has(item.id));
     const details = item => `<ol class="stage6-exercises">${item.exercises.map((exercise,index)=>`<li><span class="stage6-number">${index+1}</span><div><strong>${esc(api.exerciseName({...exercise,name:custom[exercise.key]?.name||exercise.name}))}</strong><small>${esc(api.variantName(exercise))} · ${exercise.sets} serii · ${esc(exercise.target)} ${api.targetUnit(exercise.key)}</small><small>${api.energyLabel(exercise)}</small>${api.isCardio(exercise.key) ? '' : `<small>Przerwa ${api.rest(exercise)} s</small>`}${api.groups?.(exercise)?`<small>Grupy: ${esc(api.groups(exercise))}</small>`:''}</div></li>`).join('') || '<li>Dodaj ćwiczenia w edytorze dnia.</li>'}</ol>`;
     host.innerHTML = `<div class="program-editor"><p class="screen-eyebrow">${review?'PRZEGLĄD PRZED ZAPISEM':'WŁASNY PROGRAM'}</p><h1 class="screen-title">${esc(draft.title)}</h1><p class="small">Zmiany w szkicu zapiszesz przyciskiem „Zapisz program”.</p>
       <label>Nazwa programu<input class="select-custom" data-program-field="title" aria-label="Nazwa programu" maxlength="60" value="${esc(draft.title)}"></label>
       <h2>Przegląd tygodnia · ${draft.dayPlanIds.length} dni</h2>
       <div class="program-day-tabs" role="group" aria-label="Dni programu">${draft.dayPlanIds.map((id,index)=>button('select',`Dzień ${index+1}<span>${esc(draft.plans.find(item=>item.id===id).title)}</span>`,`data-id="${esc(id)}" aria-pressed="${!review&&id===selected}"`)).join('')}</div>
-      ${review ? draft.dayPlanIds.map((id,index)=>{const item=draft.plans.find(plan=>plan.id===id);return `<section><h2>Dzień ${index+1} — ${esc(item.title)}</h2>${details(item)}</section>`;}).join('') : day ? `<section class="program-selected-day"><label>Nazwa dnia<input class="select-custom" data-program-field="dayTitle" aria-label="Nazwa dnia" maxlength="40" value="${esc(day.title)}"></label><div class="program-actions">${button('moveUp','↑ Wcześniej',draft.dayPlanIds.indexOf(selected)===0?'disabled':'')}${button('moveDown','↓ Później',draft.dayPlanIds.indexOf(selected)===draft.dayPlanIds.length-1?'disabled':'')}${button('detach','Odłącz dzień',draft.dayPlanIds.length===1?'disabled':'')}</div>${details(day)}${button('edit','Edytuj ćwiczenia dnia')}</section>` : ''}
+      ${review ? draft.dayPlanIds.map((id,index)=>{const item=draft.plans.find(plan=>plan.id===id);return `<section><h2>Dzień ${index+1} — ${esc(item.title)}</h2>${details(item)}</section>`;}).join('') : day ? `<section class="program-selected-day"><label>Nazwa dnia<input class="select-custom" data-program-field="dayTitle" aria-label="Nazwa dnia" maxlength="40" value="${esc(day.title)}"></label><div class="program-actions">${button('moveUp','↑ Wcześniej',draft.dayPlanIds.indexOf(selected)===0?'disabled':'')}${button('moveDown','↓ Później',draft.dayPlanIds.indexOf(selected)===draft.dayPlanIds.length-1?'disabled':'')}${button('detach','Odłącz dzień',draft.dayPlanIds.length===1?'disabled':'')}${button('deleteDay','Usuń dzień',draft.dayPlanIds.length===1?'disabled':'')}</div>${details(day)}${button('edit','Edytuj ćwiczenia dnia')}</section>` : ''}
       <div class="program-actions">${button('add','+ Nowy dzień',draft.dayPlanIds.length>=6?'disabled':'')}${available.length?`<label>Dołącz samodzielny trening<select class="select-custom" id="programAttach"><option value="">Wybierz trening</option>${available.map(item=>`<option value="${esc(item.id)}">${esc(item.title)}</option>`).join('')}</select></label>${button('attach','Dołącz wybrany',draft.dayPlanIds.length>=6?'disabled':'')}`:''}</div>
-      <div class="program-actions">${button('review',review?'Wróć do edycji':'Przejrzyj cały program')}<button class="btn-primary" data-program-action="save" ${busy?'disabled':''}>${busy?'Zapisywanie…':'Zapisz program'}</button>${draft.generatorAnswers?button('generator','Wróć do generatora'):''}${autosaveError?button('retry','Ponów zapis szkicu'):''}${button('cancel','Odrzuć szkic')}</div><p data-working-status role="status">${pendingCount?'Zachowywanie szkicu…':autosaveError?'Nie zachowano ostatnich zmian szkicu.':'Szkic zachowany na tym urządzeniu.'}</p><p id="programEditorStatus" role="status"></p></div>`;
+      <div class="program-actions">${button('review',review?'Wróć do edycji':'Przejrzyj cały program')}<button class="btn-primary" data-program-action="save" ${busy?'disabled':''}>${busy?'Zapisywanie…':'Zapisz program'}</button>${draft.generatorAnswers?button('generator','Wróć do generatora'):''}${autosaveError?button('retry','Ponów zapis szkicu'):''}${button('cancel','Odrzuć szkic')}${draft.programId?button('deleteProgram','Usuń cały program'):''}</div><p data-working-status role="status">${pendingCount?'Zachowywanie szkicu…':autosaveError?'Nie zachowano ostatnich zmian szkicu.':'Szkic zachowany na tym urządzeniu.'}</p><p id="programEditorStatus" role="status"></p></div>`;
     if(busy)host.querySelectorAll('button,input,select').forEach(control=>{control.disabled=true;});
   }
   function activate(item, fresh=false, show=true){
@@ -110,10 +110,34 @@ export function createProgramEditorUI(api) {
     if(event.target.dataset.programField==='dayTitle')draft.plans.find(item=>item.id===selected).title=event.target.value;
     queueSave();
   });
+  async function removeSelectedDay() {
+    if (!draft || busy || draft.dayPlanIds.length <= 1) return;
+    const day = draft.plans.find(item => item.id === selected);
+    if (!confirm('Usunąć dzień „' + day.title + '” z programu? Zmiana nastąpi po zapisaniu programu. Historia pozostanie.')) return;
+    if (draft.basePlans.some(item => item.id === selected)) draft.deletedDayIds = [...new Set([...(draft.deletedDayIds || []), selected])];
+    draft.dayPlanIds = draft.dayPlanIds.filter(id => id !== selected); selected = draft.dayPlanIds[0]; review = false;
+    if (editing) { editing=false; api.restoreCustom(baseCustom); api.endDay(); }
+    queueSave(); render(); api.show('view-program-editor');
+  }
+  async function removeSavedProgram() {
+    if (!draft?.programId || busy) return;
+    if (!confirm('Usunąć cały program „' + draft.title + '”? Niezapisane zmiany zostaną odrzucone. Historia i zarejestrowane treningi pozostaną.')) return;
+    try {
+      if(api.uncertain()) throw Error('INTEGRITY_UNCERTAIN');
+      busy=true; await flushWork();
+      const result=await deleteProgramDraft(api.store(),draft,{workingDraft:working?.revision ? working : undefined});
+      const preserved=baseCustom; discard(); api.saved(result,preserved,false); busy=false; api.showLibrary(); api.notify('Usunięto program. Historia pozostała zachowana.');
+    } catch (error) {
+      if(error.integrityUncertain) api.markUncertain();
+      api.notify(error.integrityUncertain ? 'Integralność danych jest niepewna. Zapisy zablokowano.' : error.message==='PROGRAM_STATE_STALE' ? 'Program zmienił się w innym oknie. Nie usunięto go; szkic pozostał.' : 'Nie usunięto programu. Szkic i historia pozostały zachowane.');
+    } finally { busy=false; }
+  }
   host.addEventListener('click',async event=>{
     const target=event.target.closest('[data-program-action]');if(!target||!draft||busy)return;
     try {
       const action=target.dataset.programAction;
+      if(action==='deleteDay'){await removeSelectedDay();return;}
+      if(action==='deleteProgram'){await removeSavedProgram();return;}
       if(action==='generator'){await flushWork();const answers=structuredClone(draft.generatorAnswers);discard();api.generator(answers);return;}
       if(action==='select'){selected=target.dataset.id;review=false;}
       if(action==='add'){selected=addDraftDay(draft);review=false;}
@@ -185,6 +209,6 @@ export function createProgramEditorUI(api) {
     showGenerated(mode,id){selected=id||selected;review=mode==='program';render();api.show('view-program-editor');if(mode==='day'){editing=true;api.restoreCustom(custom);api.editDay(selected);}if(mode==='save')host.querySelector('[data-program-action="save"]').click();},
     open,returnToProgram,allowLeave,leaveDay(){if(editing){editing=false;api.restoreCustom(baseCustom);}},get editing(){return editing;},get draft(){return draft;},
     localSave(plans,options){draft.plans=structuredClone(plans);if(options.custom){custom=structuredClone(options.custom);api.restoreCustom(custom);}queueSave();return true;},
-    decorateDay(){if(!editing)return;const box=document.querySelector('#planEditBody');box.querySelector('[data-act="peDelPlan"]')?.remove();const back=box.querySelector('[data-act="peBack"]');if(back){back.removeAttribute('data-act');back.textContent='← Wróć do programu';back.onclick=returnToProgram;}const notice=document.createElement('p');notice.className='banner';notice.textContent='Edytujesz szkic dnia. Zatwierdź całość przyciskiem „Zapisz program”.';box.prepend(notice);const status=document.createElement('p');status.dataset.workingStatus='';status.setAttribute('role','status');status.textContent=pendingCount?'Zachowywanie szkicu…':autosaveError?'Nie zachowano ostatnich zmian.':'Szkic zachowany na tym urządzeniu.';box.prepend(status);}
+    decorateDay(){if(!editing)return;const box=document.querySelector('#planEditBody');const remove=box.querySelector('[data-act="peDelPlan"]');if(remove){remove.removeAttribute('data-act');remove.textContent='Usuń dzień z programu';remove.disabled=draft.dayPlanIds.length<=1;remove.onclick=removeSelectedDay;}if(draft.programId){const all=document.createElement('button');all.className='btn-link danger';all.type='button';all.textContent='Usuń cały program';all.onclick=removeSavedProgram;box.append(all);}const back=box.querySelector('[data-act="peBack"]');if(back){back.removeAttribute('data-act');back.textContent='← Wróć do programu';back.onclick=returnToProgram;}const notice=document.createElement('p');notice.className='banner';notice.textContent='Edytujesz szkic dnia. Zatwierdź całość przyciskiem „Zapisz program”.';box.prepend(notice);const status=document.createElement('p');status.dataset.workingStatus='';status.setAttribute('role','status');status.textContent=pendingCount?'Zachowywanie szkicu…':autosaveError?'Nie zachowano ostatnich zmian.':'Szkic zachowany na tym urządzeniu.';box.prepend(status);}
   };
 }

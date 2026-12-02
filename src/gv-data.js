@@ -1,4 +1,4 @@
-import { DRAFT_KEY as PROGRAM_DRAFT_KEY, validateWorkingDrafts } from './features/plans/program-drafts.js?v=67';
+import { DRAFT_KEY as PROGRAM_DRAFT_KEY, validateWorkingDrafts } from './features/plans/program-drafts.js?v=71';
 import { exerciseDuration } from './exercise/catalog-expansion.js';
 import { validateSessionContext } from './features/plans/history-context.js?v=62';
 const LEGACY_KEYS = new Set([

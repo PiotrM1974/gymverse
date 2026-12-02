@@ -72,7 +72,9 @@ test('generated cardio saves timed results and shows actual duration energy in t
   const workout = page.locator('#view-workout');
   await expect(workout).toHaveClass(/active/);
   for (let index = 0; index < 4 && !(await workout.getAttribute('data-timed') === 'true'); index++) {
+    const previousExercise = await workout.locator('#currentExName').textContent();
     await workout.locator('#btnNextStep').click();
+    await expect.poll(() => workout.locator('#currentExName').textContent()).not.toBe(previousExercise);
   }
   await expect(workout.locator('#currentExName')).toContainText('Bieżnia');
   await expect(workout.locator('#thWeight')).toBeHidden();
@@ -350,7 +352,7 @@ test('replacing an assigned program requires confirmation and retains the previo
 
 test('manual exercise add reorder remove and independent plan deletion preserve the other plans',async({page})=>{
   await boot(page);await seedEditablePlans(page);await openOwnPlan(page,0);
-  await page.locator('#peAddSelect').selectOption('db_fly');await page.locator('[data-act="peAdd"]').click();
+  await page.locator('[data-act="peOpenPicker"]').click(); await page.locator('[data-pick="db_fly"]').click();
   await page.locator('[data-act="peMove"][data-i="1"][data-d="-1"]').click();
   await expect.poll(async()=>JSON.parse((await page.evaluate(()=>window.__gymverseTestHarness.getStore().refreshSnapshot())).gymverse_plans)[0].exercises.map(ex=>ex.key)).toEqual(['db_fly','bench_flat']);
   await page.locator('[data-act="peDel"][data-i="0"]').click();
