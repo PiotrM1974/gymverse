@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EXERCISE_CATALOG } from '../../src/exercise/catalog.js';
+import { EXERCISE_CATALOG, getRuntimeExerciseCatalog } from '../../src/exercise/catalog.js';
 import { analyzeManualPlans, generatePlan, GENERATOR_CATALOG_MAP, getExerciseAlternatives } from '../../src/features/plans/generator.js';
 
 const adult = { age: 34, experience: 'beginner', equipment: ['machines', 'dumbbells', 'bench', 'cables'], restrictions: [] };
@@ -20,8 +20,39 @@ describe('evidence-aware plan generator', () => {
     expect(result.findings.map(item => item.code)).toEqual(expect.arrayContaining(['EQUIPMENT_MISSING', 'PROFILE_EXCLUSION', 'UNMAPPED_EXERCISE', 'CATALOG_GAPS']));
     expect(result.timeByPlan.map(item => item.planId)).toEqual(['manual-a', 'manual-b']);
   });
-  it('has an explicit metadata mapping for every approved base exercise and no others', () => {
-    expect(Object.keys(GENERATOR_CATALOG_MAP).sort()).toEqual(EXERCISE_CATALOG.map(item => item.id).sort());
+  it('has an explicit metadata mapping for every runtime exercise', () => {
+    expect(Object.keys(GENERATOR_CATALOG_MAP).sort()).toEqual(getRuntimeExerciseCatalog().map(item => item.id).sort());
+  });
+  it('keeps stretching available to manual plans without treating it as cardio or generated strength work', () => {
+    const catalog = getRuntimeExerciseCatalog();
+    const generated = generatePlan({ profile: adult, preferences: { daysPerWeek: 3, split: 'full_body', focus: ['chest', 'back'] }, catalog });
+    expect(generated.ok).toBe(true);
+    expect(generated.plans.flatMap(plan => plan.exercises.map(exercise => exercise.key))).not.toContain('stretching_static');
+    const audit = analyzeManualPlans({
+      plans: [{ id: 'stretch-day', title: 'Rozciąganie', exercises: [{ key: 'stretching_static', sets: 1, target: '20' }] }],
+      profile: adult,
+      catalog
+    });
+    expect(audit.unmappedExerciseIds).toEqual([]);
+    expect(audit.timeByPlan[0].low).toBeGreaterThanOrEqual(26);
+    expect(audit.volume.primary).toEqual(expect.objectContaining({ chest: 0, back: 0 }));
+  });
+  it('uses the new strength patterns and counts cardio as time instead of strength volume', () => {
+    const catalog = getRuntimeExerciseCatalog();
+    const prefs = { daysPerWeek: 3 };
+    const result = generatePlan({ profile: adult, preferences: { ...prefs, cardioId: 'treadmill_incline', cardioMinutes: 15 }, catalog });
+    expect(result.ok).toBe(true);
+    expect(result.coverage.missing).toEqual([]);
+    expect(result.notes.join(' ')).not.toContain('W katalogu brakuje');
+    for (const session of result.plans) expect(session.exercises.at(-1)).toEqual({ key: 'treadmill_incline', sets: 1, target: '15' });
+    const comparison = analyzeManualPlans({ plans: result.plans.map(plan => ({ ...plan, exercises: plan.exercises.slice(0, -1) })), profile: adult, catalog });
+    const audit = analyzeManualPlans({ plans: result.plans, profile: adult, catalog });
+    expect(audit.volume.weekly).toEqual(comparison.volume.weekly);
+    expect(audit.weeklyTimeEstimateMinutes.low - comparison.weeklyTimeEstimateMinutes.low).toBeGreaterThanOrEqual(45);
+    const restricted = generatePlan({ profile: { ...adult, restrictions: ['hip_hinge', 'floor_exercises'] }, preferences: prefs, catalog });
+    expect(restricted.ok).toBe(true);
+    expect(restricted.coverage.missing).toContain('hip_hinge');
+    expect(restricted.plans.flatMap(plan => plan.exercises).map(exercise => exercise.key)).not.toContain('plank');
   });
   it('offers only catalog substitutions that keep the primary group and respect equipment and movement exclusions', () => {
     const alternatives = getExerciseAlternatives({ exerciseId: 'bench_flat', equipment: ['machines'], restrictions: [], excludedExerciseIds: [], existingExerciseIds: [], catalog: EXERCISE_CATALOG });

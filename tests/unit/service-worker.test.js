@@ -67,6 +67,25 @@ function createWorkerHarness({ cacheNames = ['gymverse-v3', 'gymverse-v4', 'othe
 }
 
 describe('service worker cache safety', () => {
+  it('precaches the complete static data-module import graph under the exact requested URLs', async () => {
+    const harness = createWorkerHarness();
+    let installation;
+    harness.listeners.install({ waitUntil: promise => { installation = promise; } });
+    await installation;
+    const scope = 'https://gymverse.test/gymverse/';
+    const pending = [new URL('src/gv-data.js?v=68', scope)];
+    const visited = new Set();
+    while (pending.length) {
+      const url = pending.pop();
+      if (visited.has(url.href)) continue;
+      visited.add(url.href);
+      expect(harness.entries.has(url.href), `missing offline module ${url.href}`).toBe(true);
+      const local = new URL(`../../${url.pathname.slice('/gymverse/'.length)}`, import.meta.url);
+      const code = readFileSync(local, 'utf8');
+      const imports = code.matchAll(/^\s*import\s+(?:[^'"\n]*?\s+from\s+)?['"](\.[^'"]+)['"]/gm);
+      for (const match of imports) pending.push(new URL(match[1], url));
+    }
+  });
   it('deletes only previous GymVerse caches and does not take over active clients', async () => {
     const harness = createWorkerHarness();
     let activation;
@@ -74,6 +93,19 @@ describe('service worker cache safety', () => {
     await activation;
     expect(harness.deleted).toEqual(['gymverse-v3', 'gymverse-v4']);
     expect(harness.claimCalls).toBe(0);
+  });
+
+  it('precaches the cardio registry and every silhouette image', async () => {
+    const harness = createWorkerHarness();
+    let installation;
+    harness.listeners.install({ waitUntil: promise => { installation = promise; } });
+    await installation;
+    const registry = JSON.parse(readFileSync('src/data/exercise-presentations/cardio-registry.json', 'utf8'));
+    expect(harness.added).toContain('src/exercise/cardio-presentations.js');
+    expect(harness.added).toContain('src/data/exercise-presentations/cardio-registry.json');
+    const paths = registry.records.flatMap(record => Object.values(record.bySex).flatMap(views => [views.technique.path, views.thumbnail.path]));
+    expect(new Set(paths).size).toBe(60);
+    for (const path of paths) expect(harness.added).toContain(path);
   });
 
   it('does not skip the waiting phase that protects active workouts', async () => {
@@ -89,7 +121,7 @@ describe('service worker cache safety', () => {
     let installation;
     harness.listeners.install({ waitUntil: promise => { installation = promise; } });
     await installation;
-    expect(harness.opened).toContain('gymverse-v64');
+    expect(harness.opened).toContain('gymverse-v69');
     expect(harness.added).toContain('src/features/plans/progression.js');
     expect(harness.added).toContain('src/ui/signal.css?v=62');
     expect(harness.added).toContain('src/ui/fonts/manrope-latin-variable.woff2');
@@ -106,6 +138,9 @@ describe('service worker cache safety', () => {
     expect(harness.added).toContain('src/features/plans/program-drafts.js');
     expect(harness.added).toContain('src/features/plans/program-editor-ui.js');
     expect(harness.added).toContain('src/features/plans/generator.js');
+    expect(harness.added).toContain('src/features/plans/generator.js?v=67');
+    expect(harness.added).toContain('src/exercise/catalog-expansion.js');
+    expect(harness.added).toContain('src/exercise/energy-estimate.js');
     expect(harness.added).toContain('src/vendor/zip.min.js');
     expect(harness.added).toContain('src/features/anatomy/highlight-engine.js');
     expect(harness.added).toContain('src/data/anatomy/catalog-mapping.js');
@@ -136,11 +171,11 @@ describe('service worker cache safety', () => {
       let installation;
       harness.listeners.install({ waitUntil: promise => { installation = promise; } });
       await installation;
-      expect(harness.opened).toContain('gymverse-v64');
+      expect(harness.opened).toContain('gymverse-v69');
       expect(harness.added).toContain('src/features/plans/progression.js');
       expect(harness.added).toContain('src/data/exercise-presentations/release-registry.json');
-      expect(harness.added.filter(url => url.startsWith('src/data/exercise-images/selected/technique/'))).toHaveLength(68);
-      expect(harness.added.filter(url => url.startsWith('src/data/exercise-images/selected/thumbnails/'))).toHaveLength(68);
+      expect(harness.added.filter(url => url.startsWith('src/data/exercise-images/selected/technique/'))).toHaveLength(98);
+      expect(harness.added.filter(url => url.startsWith('src/data/exercise-images/selected/thumbnails/'))).toHaveLength(98);
       expect(harness.added.every(url => !url.startsWith('outputs/'))).toBe(true);
     }
   });
@@ -176,7 +211,7 @@ describe('service worker cache safety', () => {
     let installation;
     harness.listeners.install({ waitUntil: promise => { installation = promise; } });
     await expect(installation).rejects.toThrow('failed to cache');
-      expect(harness.opened).toContain('gymverse-v64');
+      expect(harness.opened).toContain('gymverse-v69');
     expect(harness.deleted).toEqual([]);
     expect(harness.skipWaitingCalls).toBe(0);
   });

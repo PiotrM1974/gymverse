@@ -1,3 +1,5 @@
+import { CARDIO_EXERCISES, MOBILITY_EXERCISES, STRENGTH_ADDITIONS } from './catalog-expansion.js';
+
 const sourceDocument = 'docs/spec/GymVerse_2_0_MASTER_PROMPT_v2_8.md';
 const pendingTechniqueReason = 'MASTER PROMPT v2.8 podaje sprzęt i pozycję, ale nie zatwierdza pełnych instrukcji krok po kroku; wymaga osobnej redakcji.';
 const pendingMistakesReason = 'MASTER PROMPT v2.8 nie zawiera zatwierdzonej listy typowych błędów dla tego wpisu.';
@@ -43,6 +45,7 @@ function baseExercise(id, name, group, equipment, primaryMuscles, secondaryMuscl
 }
 
 export const EXERCISE_ASSETS_VERSION = 1;
+export const getRuntimeExerciseCatalog = () => [...EXERCISE_CATALOG, ...STRENGTH_ADDITIONS, ...CARDIO_EXERCISES, ...MOBILITY_EXERCISES];
 
 /**
  * Normative catalog transcription from MASTER PROMPT v2.8 §§3.4 and 4.1–4.6.

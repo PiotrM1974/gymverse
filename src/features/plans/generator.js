@@ -1,3 +1,6 @@
+import { CARDIO_EXERCISES, MOBILITY_EXERCISES, STRENGTH_ADDITIONS, exerciseDuration, isCardioExercise } from '../../exercise/catalog-expansion.js';
+import { durationTarget, STRENGTH_SET_SECONDS } from '../../exercise/energy-estimate.js';
+
 const EQUIPMENT = new Set(['bodyweight', 'dumbbells', 'barbell', 'bench', 'cables', 'machines', 'bands', 'pullup_bar', 'dip_bars']);
 const SPLITS = new Set(['auto', 'full_body', 'push_pull', 'push_pull_legs', 'upper_lower', 'custom']);
 const GOALS = new Set(['fat_loss', 'hypertrophy', 'strength', 'recomposition', 'fitness', 'maintenance']);
@@ -36,7 +39,10 @@ const MAP = {
   smith_squat: { groups: ['quads', 'glutes'], equipment: ['machines'], pattern: 'deep_knee_flexion' },
   pullup: { groups: ['back', 'biceps'], equipment: ['pullup_bar'], pattern: 'vertical_pull' },
   dips: { groups: ['chest', 'triceps'], equipment: ['dip_bars'], pattern: 'horizontal_push' },
-  pushup: { groups: ['chest', 'triceps', 'shoulders'], equipment: ['bodyweight'], pattern: 'floor_exercise' }
+  pushup: { groups: ['chest', 'triceps', 'shoulders'], equipment: ['bodyweight'], pattern: 'floor_exercise' },
+  ...Object.fromEntries(STRENGTH_ADDITIONS.map(item => [item.id, item.generator])),
+  ...Object.fromEntries(CARDIO_EXERCISES.map(item => [item.id, { groups: [], equipment: [], pattern: 'cardio' }])),
+  ...Object.fromEntries(MOBILITY_EXERCISES.map(item => [item.id, { groups: [], equipment: [], pattern: 'mobility' }]))
 };
 
 const BLOCKED = {
@@ -45,8 +51,15 @@ const BLOCKED = {
   hip_hinge: new Set(['hip_hinge']),
   floor_exercises: new Set(['floor_exercise'])
 };
-const GROUPS = ['chest', 'back', 'quads', 'hamstrings', 'glutes', 'shoulders', 'biceps', 'triceps'];
+const DEFAULT_GROUPS = ['chest', 'back', 'quads', 'hamstrings', 'glutes', 'shoulders', 'biceps', 'triceps'];
+const GROUPS = [...DEFAULT_GROUPS, 'calves', 'core'];
+const LOWER_GROUPS = ['quads', 'hamstrings', 'glutes', 'calves', 'core'];
 const GAP_PATTERNS = ['hip_hinge', 'calves', 'core'];
+const GAP_LABELS = { hip_hinge: 'ćwiczenia z ruchem w biodrach (np. rumuński martwy ciąg)', calves: 'ćwiczenia na łydki', core: 'ćwiczenia na tułów' };
+export const coverageLabels = patterns => patterns.map(pattern => GAP_LABELS[pattern]).join(', ');
+const missingPatterns = ids => GAP_PATTERNS.filter(pattern => !ids.some(id => MAP[id]?.pattern === pattern));
+const isRestricted = (id, map, restrictions) => restrictions.has(id) || restrictions.has(map.pattern)
+  || (map.floor && restrictions.has('floor_exercises')) || [...restrictions].some(key => BLOCKED[key]?.has(map.pattern));
 let generationSequence = 0;
 
 function generationId() {
@@ -70,7 +83,7 @@ export function getExerciseAlternatives({ exerciseId, equipment = [], restrictio
     if (!equipmentMatches) return false;
     if (map.pattern === 'overhead_press' && blocked.has('overhead_press')) return false;
     if (['deep_knee_flexion', 'knee_dominant'].includes(map.pattern) && blocked.has('deep_knee_flexion')) return false;
-    if (blocked.has(map.pattern) || [...blocked].some(key => BLOCKED[key]?.has(map.pattern))) return false;
+    if (isRestricted(item.id, map, blocked) || exerciseDuration(item.id)?.unit !== exerciseDuration(exerciseId)?.unit) return false;
     return true;
   });
 }
@@ -78,7 +91,7 @@ export function getExerciseAlternatives({ exerciseId, equipment = [], restrictio
 export function generatePlan({ profile, preferences = {}, catalog = [] } = {}) {
   const attributes = profile?.attributes || profile;
   if (!attributes || !Number.isInteger(attributes.age) || attributes.age < 18) return failure('ADULTS_ONLY');
-  const { daysPerWeek, split = 'auto', sessionMinutes = 45, focus = GROUPS, goal = 'hypertrophy', favoriteExerciseIds = [], excludedExerciseIds = [], useHistory = false, recentExerciseIds = [], scheduleDays = [], customSplitFocus = [] } = preferences;
+  const { daysPerWeek, split = 'auto', sessionMinutes = 45, focus = DEFAULT_GROUPS, balanced = preferences.focus == null, goal = 'hypertrophy', favoriteExerciseIds = [], excludedExerciseIds = [], useHistory = false, recentExerciseIds = [], scheduleDays = [], customSplitFocus = [], cardioId = '', cardioMinutes = 10 } = preferences;
   const resolvedSplit = split === 'auto' ? (daysPerWeek <= 3 ? 'full_body' : daysPerWeek === 4 ? 'upper_lower' : 'push_pull_legs') : split;
   if (!Number.isInteger(daysPerWeek) || daysPerWeek < 1 || daysPerWeek > 6 || !SPLITS.has(split) || (resolvedSplit === 'full_body' && daysPerWeek > 4) || (resolvedSplit === 'push_pull' && daysPerWeek < 2) || (resolvedSplit === 'push_pull_legs' && daysPerWeek < 3) || (resolvedSplit === 'upper_lower' && daysPerWeek < 2) || !Number.isInteger(sessionMinutes) || sessionMinutes < 20 || sessionMinutes > 120 || !Array.isArray(focus) || !focus.length || focus.some(group => !GROUPS.includes(group)) || !GOALS.has(goal) || typeof useHistory !== 'boolean' || !Array.isArray(favoriteExerciseIds) || !Array.isArray(excludedExerciseIds) || !Array.isArray(recentExerciseIds) || [...favoriteExerciseIds, ...excludedExerciseIds, ...recentExerciseIds].some(id => typeof id !== 'string' || !catalog.some(item => item.id === id)) || !Array.isArray(scheduleDays) || (scheduleDays.length && scheduleDays.length !== daysPerWeek) || new Set(scheduleDays).size !== scheduleDays.length || scheduleDays.some(day => !WEEKDAYS.includes(day)) || (resolvedSplit === 'custom' && (!Array.isArray(customSplitFocus) || customSplitFocus.length !== daysPerWeek || customSplitFocus.some(groups => !Array.isArray(groups) || !groups.length || new Set(groups).size !== groups.length || groups.some(group => !GROUPS.includes(group)))))) return failure('PREFERENCES_INVALID');
   if (!Array.isArray(attributes.equipment) || !attributes.equipment.length || attributes.equipment.some(item => !EQUIPMENT.has(item))) return failure('EQUIPMENT_REQUIRED');
@@ -86,16 +99,19 @@ export function generatePlan({ profile, preferences = {}, catalog = [] } = {}) {
   const allowed = new Set(attributes.equipment);
   const restrictions = new Set(attributes.restrictions || []);
   const excluded = new Set(excludedExerciseIds);
+  if (cardioId && (!isCardioExercise(cardioId) || !catalog.some(item => item.id === cardioId) ||
+      !Number.isInteger(cardioMinutes) || cardioMinutes < 1 || cardioMinutes > sessionMinutes - 10 ||
+      excluded.has(cardioId) || isRestricted(cardioId, MAP[cardioId], restrictions))) return failure('CARDIO_UNAVAILABLE');
   const favorites = new Set(favoriteExerciseIds);
   const recent = new Set(useHistory ? recentExerciseIds : []);
   const candidates = catalog.filter(item => {
     const map = MAP[item?.id];
     if (excluded.has(item?.id) || restrictions.has(item?.id)) return false;
     const equipmentMatches = map && (map.equipmentMode === 'any' ? map.equipment.some(item => allowed.has(item)) : map.equipment.every(item => allowed.has(item)));
-    if (!map || !equipmentMatches) return false;
+    if (!map || !equipmentMatches || isCardioExercise(item.id) || map.pattern === 'mobility') return false;
     if (map.pattern === 'overhead_press' && restrictions.has('overhead_press')) return false;
     if (['deep_knee_flexion', 'knee_dominant'].includes(map.pattern) && restrictions.has('deep_knee_flexion')) return false;
-    if (restrictions.has(map.pattern) || [...restrictions].some(key => BLOCKED[key]?.has(map.pattern))) return false;
+    if (isRestricted(item.id, map, restrictions)) return false;
     return true;
   });
   const preferenceRank = item => favorites.has(item.id) ? 0 : recent.has(item.id) ? 1 : 2;
@@ -106,22 +122,24 @@ export function generatePlan({ profile, preferences = {}, catalog = [] } = {}) {
   const missingSplitGroups = resolvedSplit === 'custom' ? customSplitFocus.map((groups, day) => ({ day: day + 1, groups: groups.filter(group => !candidates.some(item => MAP[item.id].groups.includes(group))) })).filter(item => item.groups.length) : [];
   if (missingSplitGroups.length) return failure('INSUFFICIENT_CATALOG_COVERAGE', { availableExerciseIds: candidates.map(item => item.id), missingSplitGroups });
 
-  const targetCount = Math.max(2, Math.min(8, Math.floor(sessionMinutes / 10)));
+  const targetCount = Math.max(2, Math.min(8, Math.floor((sessionMinutes - (cardioId ? cardioMinutes : 0)) / 10)));
   const setsPerExercise = attributes.returnAfterBreak === true ? 1 : 2;
   const defaultsNote = attributes.returnAfterBreak === true
     ? `Jedna seria i zakres ${goal === 'strength' ? '4–6' : '8–12'} powtórzeń to ostrożna heurystyka do edycji dla osoby wracającej po przerwie, nie indywidualna recepta.`
     : goal === 'strength' ? 'Dwie serie i 4–6 powtórzeń to ustawienia robocze do edycji; nie są indywidualną receptą ani wskazaniem ciężaru.' : 'Dwie serie i 8–12 powtórzeń to ustawienia robocze do edycji, nie indywidualna recepta.';
   const planId = generationId();
   const weeklyExerciseUse = new Map();
+  const weeklyPatterns = new Set();
+  const requestedGroups = balanced ? [...new Set([...focus, 'calves', 'core'])] : focus;
   const sessions = Array.from({ length: daysPerWeek }, (_, day) => {
     const dayFocus = resolvedSplit === 'full_body'
-      ? focus
+      ? requestedGroups
       : resolvedSplit === 'upper_lower'
-        ? (day % 2 === 0 ? focus.filter(group => !['quads', 'hamstrings', 'glutes'].includes(group)) : focus.filter(group => ['quads', 'hamstrings', 'glutes'].includes(group)))
+        ? requestedGroups.filter(group => LOWER_GROUPS.includes(group) === (day % 2 === 1))
         : resolvedSplit === 'push_pull'
-          ? (day % 2 === 0 ? focus.filter(group => ['chest', 'shoulders', 'triceps', 'quads'].includes(group)) : focus.filter(group => ['back', 'biceps', 'hamstrings', 'glutes'].includes(group)))
+          ? (day % 2 === 0 ? requestedGroups.filter(group => ['chest', 'shoulders', 'triceps', 'quads', 'calves'].includes(group)) : requestedGroups.filter(group => ['back', 'biceps', 'hamstrings', 'glutes', 'core'].includes(group)))
           : resolvedSplit === 'push_pull_legs'
-            ? (day % 3 === 0 ? focus.filter(group => ['chest', 'shoulders', 'triceps'].includes(group)) : day % 3 === 1 ? focus.filter(group => ['back', 'biceps'].includes(group)) : focus.filter(group => ['quads', 'hamstrings', 'glutes'].includes(group)))
+            ? (day % 3 === 0 ? requestedGroups.filter(group => ['chest', 'shoulders', 'triceps'].includes(group)) : day % 3 === 1 ? requestedGroups.filter(group => ['back', 'biceps', 'core'].includes(group)) : requestedGroups.filter(group => LOWER_GROUPS.includes(group)))
             : customSplitFocus[day];
     const chosen = [];
     const used = new Set();
@@ -130,19 +148,34 @@ export function generatePlan({ profile, preferences = {}, catalog = [] } = {}) {
       const score = item => preferenceRank(item) * 2 + (weeklyExerciseUse.get(item.id) || 0) * 3;
       return score(a) - score(b);
     };
+    if (balanced && resolvedSplit !== 'custom') {
+      const slots = Math.max(1, targetCount - 2);
+      for (const pattern of GAP_PATTERNS) {
+        if (chosen.length >= slots) break;
+        if (weeklyPatterns.has(pattern)) continue;
+        const item = dayCandidates.filter(candidate => MAP[candidate.id].pattern === pattern).sort(dayRank)[0];
+        if (item) { chosen.push(item); used.add(item.id); }
+      }
+    }
     for (const group of dayFocus) {
       if (chosen.length >= targetCount) break;
       const item = dayCandidates.filter(candidate => !used.has(candidate.id) && MAP[candidate.id].groups.includes(group)).sort(dayRank)[0];
       if (item) { chosen.push(item); used.add(item.id); }
     }
     for (const item of dayCandidates.slice().sort(dayRank)) if (chosen.length < targetCount && !used.has(item.id)) { chosen.push(item); used.add(item.id); }
-    for (const item of chosen) weeklyExerciseUse.set(item.id, (weeklyExerciseUse.get(item.id) || 0) + 1);
+    for (const item of chosen) {
+      weeklyExerciseUse.set(item.id, (weeklyExerciseUse.get(item.id) || 0) + 1);
+      weeklyPatterns.add(MAP[item.id].pattern);
+    }
     const splitLabel = resolvedSplit === 'full_body' ? 'Całe ciało' : resolvedSplit === 'upper_lower' ? (day % 2 ? 'Dół' : 'Góra') : resolvedSplit === 'push_pull' ? (day % 2 ? 'Pull' : 'Push') : resolvedSplit === 'push_pull_legs' ? ['Push', 'Pull', 'Nogi'][day % 3] : `Własny ${day + 1}`;
-    return { id: `generated-${planId}-${day + 1}`, title: `Do sprawdzenia · ${splitLabel} · dzień ${day + 1}`, ...(scheduleDays.length ? { dayOfWeek: scheduleDays[day] } : {}), exercises: chosen.slice(0, targetCount).map(item => ({ key: item.id, sets: setsPerExercise, target: goal === 'strength' ? '4-6' : '8-12' })) };
+    const exercises = chosen.map(item => ({ key: item.id, sets: setsPerExercise, target: exerciseDuration(item.id)?.target ?? (goal === 'strength' ? '4-6' : '8-12') }));
+    return { id: `generated-${planId}-${day + 1}`, title: `Do sprawdzenia · ${splitLabel} · dzień ${day + 1}`, ...(scheduleDays.length ? { dayOfWeek: scheduleDays[day] } : {}), exercises };
   });
   const thinSessions = sessions.map((session, index) => session.exercises.length < 2 ? index + 1 : null).filter(Boolean);
   if (thinSessions.length) return failure('INSUFFICIENT_CATALOG_COVERAGE', { availableExerciseIds: candidates.map(item => item.id), thinSessions });
-  const missing = GAP_PATTERNS.slice();
+  const catalogGaps = missingPatterns(catalog.map(item => item.id));
+  const missing = missingPatterns(sessions.flatMap(session => session.exercises.map(exercise => exercise.key)));
+  for (const session of sessions) if (cardioId) session.exercises.push({ key: cardioId, sets: 1, target: String(cardioMinutes) });
   const volume = { primary: Object.fromEntries(GROUPS.map(group => [group, 0])), secondary: Object.fromEntries(GROUPS.map(group => [group, 0])) };
   sessions.forEach(session => session.exercises.forEach(exercise => {
     const groups = MAP[exercise.key].groups;
@@ -153,15 +186,16 @@ export function generatePlan({ profile, preferences = {}, catalog = [] } = {}) {
   const sessionTimes = sessions.map(session => {
     const exerciseCount = session.exercises.length;
     const setCount = session.exercises.reduce((sum, exercise) => sum + exercise.sets, 0);
-    const low = Math.ceil((6 * 60 + setCount * 40 + Math.max(0, setCount - exerciseCount) * 120 + exerciseCount * 35) / 60);
+    const workSeconds = session.exercises.reduce((sum, exercise) => sum + exercise.sets * activeSecondsFor(exercise), 0);
+    const low = Math.ceil((6 * 60 + workSeconds + Math.max(0, setCount - exerciseCount) * 120 + exerciseCount * 35) / 60);
     return { low, high: low + Math.max(5, Math.ceil(exerciseCount * 1.5)) };
   });
   const goalNotes = {
-    fat_loss: 'Plan oporowy nie obiecuje redukcji ani tempa utraty masy; cardio i żywienie pozostają poza tym modułem (S09–S10).',
+    fat_loss: 'Plan nie przewiduje tempa utraty masy (S09–S10).',
     hypertrophy: 'Objętość można dostosować; brak uniwersalnego minimum serii dla każdej osoby (S01–S02).',
     strength: 'Ustawiono roboczy zakres 4–6 powtórzeń; ciężar wybierasz samodzielnie i nie trzeba testować 1RM (S01, S03).',
     recomposition: 'Plan nie przewiduje indywidualnych zmian składu ciała ani ich tempa.',
-    fitness: 'Ta propozycja obejmuje wyłącznie ćwiczenia oporowe; katalog nie zapewnia pełnego modułu cardio (S08, S10–S11).',
+    fitness: cardioId ? 'Wybrane cardio dodano na koniec każdego dnia.' : 'Cardio możesz dodać w kroku Warunki lub w edytorze planu.',
     maintenance: 'Plan nie wymusza stałego zwiększania ciężaru; dostosuj go do samopoczucia i celu.'
   };
   if (attributes.returnAfterBreak === true) goalNotes[goal] += ' Zaznaczono powrót po przerwie — potraktuj plan jako szkic i oceń tolerancję objętości przed każdym zwiększeniem.';
@@ -174,8 +208,16 @@ export function generatePlan({ profile, preferences = {}, catalog = [] } = {}) {
     volume: { primary: volume.primary, secondary: volume.secondary, weekly, model: 'Primary sets count as 1; secondary sets are shown separately and approximated as 0.5 for the weekly estimate.' },
     timeEstimateMinutes: { low: Math.min(...sessionTimes.map(value => value.low)), high: Math.max(...sessionTimes.map(value => value.high)) },
     ignoredFavorites: favoriteExerciseIds.filter(id => !candidates.some(item => item.id === id)),
-    notes: ['Plan jest propozycją; sprawdź go i dostosuj przed użyciem.', 'W katalogu brakuje zawiasu biodrowego, ćwiczeń na łydki i core. Nie przedstawiam planu jako pełnego pokrycia ciała.', 'Ciężar dobiera użytkownik. Generator nie wylicza go z wieku, płci ani masy ciała.', goalNotes[goal], historyInfluenced ? 'Poprzednie ćwiczenia wykorzystano wyłącznie do priorytetyzacji znanych użytkownikowi ruchów, bez wyliczania ciężarów.' : 'Historia nie wpływa na propozycję, chyba że włączysz tę opcję.']
+    notes: ['Plan jest propozycją; sprawdź go i dostosuj przed użyciem.',
+      ...(catalogGaps.length ? [`W katalogu brakuje następujących kategorii: ${coverageLabels(catalogGaps)}.`] : []),
+      ...(balanced && missing.length && !catalogGaps.length ? [`W tej propozycji pominięto: ${coverageLabels(missing)}.`] : []),
+      'Ciężar dobiera użytkownik. Generator nie wylicza go z wieku, płci ani masy ciała.', goalNotes[goal], historyInfluenced ? 'Poprzednie ćwiczenia wykorzystano wyłącznie do priorytetyzacji znanych użytkownikowi ruchów, bez wyliczania ciężarów.' : 'Historia nie wpływa na propozycję, chyba że włączysz tę opcję.']
   };
+}
+
+function activeSecondsFor(exercise) {
+  const duration = exerciseDuration(exercise.key);
+  return duration ? durationTarget(exercise) * (duration.unit === 'min' ? 60 : 1) : STRENGTH_SET_SECONDS;
 }
 
 /** Descriptive audit for saved manual plans. It never changes a plan or prescribes load. */
@@ -194,14 +236,14 @@ export function analyzeManualPlans({ plans = [], profile = {}, catalog = [] } = 
   for (const plan of Array.isArray(plans) ? plans : []) {
     if (!plan || !Array.isArray(plan.exercises)) continue;
     if (WEEKDAYS.includes(plan.dayOfWeek)) scheduledDays.set(plan.dayOfWeek, [...(scheduledDays.get(plan.dayOfWeek) || []), plan.id]);
-    let setCount = 0;
+    let workSeconds = 0;
     let restSeconds = 0;
     let exerciseCount = 0;
     for (const exercise of plan.exercises) {
       if (!exercise || typeof exercise.key !== 'string') continue;
       exerciseCount += 1;
       const sets = Number.isInteger(Number(exercise.sets)) ? Math.min(12, Math.max(1, Number(exercise.sets))) : 0;
-      setCount += sets;
+      workSeconds += sets * activeSecondsFor(exercise);
       const mapping = MAP[exercise.key];
       if (!mapping || !catalogIds.has(exercise.key)) {
         unmappedExerciseIds.add(exercise.key);
@@ -212,14 +254,14 @@ export function analyzeManualPlans({ plans = [], profile = {}, catalog = [] } = 
         ? mapping.equipment.some(item => equipment.has(item))
         : mapping.equipment.every(item => equipment.has(item));
       if (equipment.size && !equipmentMatches) equipmentMissingIds.add(exercise.key);
-      const excluded = restrictions.has(exercise.key) || restrictions.has(mapping.pattern) || [...restrictions].some(key => BLOCKED[key]?.has(mapping.pattern));
+      const excluded = isRestricted(exercise.key, mapping, restrictions);
       if (excluded) excludedExerciseIds.add(exercise.key);
       if (mapping.groups[0]) volume.primary[mapping.groups[0]] += sets;
       mapping.groups.slice(1).forEach(group => { if (Object.hasOwn(volume.secondary, group)) volume.secondary[group] += sets; });
       const compound = ['horizontal_push', 'horizontal_pull', 'vertical_pull', 'knee_dominant'].includes(mapping.pattern);
       restSeconds += Math.max(0, sets - 1) * (Number(exercise.restSeconds) || (compound ? 180 : 90));
     }
-    const activeSeconds = setCount * 40 + restSeconds + exerciseCount * 35 + 360;
+    const activeSeconds = workSeconds + restSeconds + exerciseCount * 35 + 360;
     const low = Math.ceil(activeSeconds / 60);
     timeByPlan.push({ planId: plan.id, title: String(plan.title || 'Plan'), low, high: low + Math.max(5, Math.ceil(exerciseCount * 1.5)) });
   }
@@ -232,7 +274,8 @@ export function analyzeManualPlans({ plans = [], profile = {}, catalog = [] } = 
   if (unmappedExerciseIds.size) findings.push({ code: 'UNMAPPED_EXERCISE', exerciseIds: [...unmappedExerciseIds] });
   const duplicateDays = [...scheduledDays].filter(([, ids]) => ids.length > 1).map(([day]) => day);
   if (duplicateDays.length) findings.push({ code: 'DUPLICATE_WEEKDAY', days: duplicateDays });
-  if (GAP_PATTERNS.length) findings.push({ code: 'CATALOG_GAPS', patterns: [...GAP_PATTERNS] });
+  const gaps = missingPatterns([...catalogIds]);
+  if (gaps.length) findings.push({ code: 'CATALOG_GAPS', patterns: gaps });
   findings.push({ code: 'REVIEW_REQUIRED' });
 
   return {

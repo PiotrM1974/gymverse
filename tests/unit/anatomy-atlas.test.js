@@ -4,7 +4,7 @@ import { MUSCLEMAP_DIAGRAMS } from '../../src/data/anatomy/musclemap-diagrams.js
 
 describe('MuscleMap exercise atlas data', () => {
   it('covers all catalog exercises and variants while retaining the four pilot IDs', () => {
-    expect(Object.keys(EXERCISE_ATLAS_MAP)).toHaveLength(35);
+    expect(Object.keys(EXERCISE_ATLAS_MAP)).toHaveLength(51);
     for (const id of ['db_bench', 'lat_pulldown_wide', 'lat_raise_stand', 'leg_press']) expect(EXERCISE_ATLAS_MAP[id]).toBeDefined();
     for (const mapping of Object.values(EXERCISE_ATLAS_MAP)) {
       expect(mapping.primary.length).toBeGreaterThan(0);

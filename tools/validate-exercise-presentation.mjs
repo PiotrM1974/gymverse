@@ -3,6 +3,8 @@ import { readFile, readdir, stat } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import releaseRegistry from '../src/data/exercise-presentations/release-registry.json' with { type: 'json' };
+import cardioRegistry from '../src/data/exercise-presentations/cardio-registry.json' with { type: 'json' };
+import { validateCardioPresentations } from '../src/exercise/cardio-presentations.js';
 import ownerReview from '../outputs/GV-EXERCISE-IMAGES-COMPLETE/OWNER-VISUAL-REVIEW.json' with { type: 'json' };
 import approval from '../outputs/GV-EXERCISE-IMAGES-COMPLETE/OWNER-PUBLICATION-APPROVAL.json' with { type: 'json' };
 import { resolveExercisePresentation, validateExercisePresentationRegistry } from '../src/exercise/presentation-contract.js';
@@ -66,7 +68,14 @@ for (const folder of ['technique', 'thumbnails']) {
     else activeFiles.push(`src/data/exercise-images/selected/${folder}/${entry.name}`);
   }
 }
-if (activeFiles.length !== 136 || activeFiles.some(path => !assetPaths.has(path))) errors.push('PUBLIC_ASSET_DIRECTORY_NOT_ALLOWLISTED');
+if (!validateCardioPresentations(cardioRegistry)) errors.push('CARDIO_REGISTRY_INVALID');
+const cardioAssets = cardioRegistry.records.flatMap(record => Object.values(record.bySex).flatMap(views => [views.technique, views.thumbnail]));
+const allowedAssets = new Set([...assetPaths, ...cardioAssets.map(asset => asset.path)]);
+if (cardioAssets.length !== 60 || allowedAssets.size !== 196 || activeFiles.length !== 196 || activeFiles.some(path => !allowedAssets.has(path))) errors.push('PUBLIC_ASSET_DIRECTORY_NOT_ALLOWLISTED');
+for (const asset of cardioAssets) {
+  const bytes = await readFile(insideRoot(asset.path));
+  if (bytes.length !== asset.sizeBytes || hash(bytes) !== asset.sha256) errors.push('CARDIO_ASSET_HASH_MISMATCH:' + asset.path);
+}
 
 const triMachine = releaseRegistry.records.find(record => record.exerciseId === 'tri_machine');
 const preacher = releaseRegistry.records.find(record => record.exerciseId === 'biceps_preacher');

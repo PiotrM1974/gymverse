@@ -1,5 +1,5 @@
 import { MALE_FRONT, MALE_BACK, FEMALE_FRONT, FEMALE_BACK } from '../../data/anatomy/musclemap-diagrams.js';
-import { EXERCISE_ATLAS_MAP } from '../../data/anatomy/atlas-data.js';
+import { EXERCISE_ATLAS_MAP } from '../../data/anatomy/atlas-data.js?v=69';
 import { resolveHighlightMode, sortMusclePaths } from './highlight-engine.js';
 
 const diagrams = {
@@ -95,11 +95,11 @@ export function renderAnatomyAtlas(container, exerciseId, sex = 'male', view = '
         </svg>
         </div>
         <div class="anatomy-atlas__legend">
-          <section class="anatomy-atlas__legend-group" aria-label="Mięśnie główne">
-            <h3><span class="anatomy-atlas__swatch anatomy-atlas__swatch--primary" aria-hidden="true"></span>Główne mięśnie</h3>
+          <section class="anatomy-atlas__legend-group" aria-label="${entry.cardio ? 'Orientacyjne grupy mięśni' : 'Mięśnie główne'}">
+            <h3><span class="anatomy-atlas__swatch anatomy-atlas__swatch--primary" aria-hidden="true"></span>${entry.cardio ? 'Orientacyjne grupy mięśni' : 'Główne mięśnie'}</h3>
             <ul class="anatomy-atlas__list">${regionMarkup('primary')}</ul>
           </section>
-          <section class="anatomy-atlas__legend-group" aria-label="Mięśnie pomocnicze">
+          <section class="anatomy-atlas__legend-group" aria-label="Mięśnie pomocnicze" ${entry.cardio ? 'hidden' : ''}>
             <h3><span class="anatomy-atlas__swatch anatomy-atlas__swatch--secondary" aria-hidden="true"></span>Mięśnie pomocnicze</h3>
             <ul class="anatomy-atlas__list">${regionMarkup('secondary')}</ul>
           </section>

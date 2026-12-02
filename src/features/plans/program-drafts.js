@@ -7,8 +7,8 @@ const plans=v=>Array.isArray(v)&&v.length<=1000&&new Set(v.map(p=>p?.id)).size==
 function generatorAnswers(v){
  if(!object(v))return false;
  const arrays=['scheduleDays','focus','equipment','favorites','exclusions','movementExclusions'];
- const strings=['goal','targetWeight','sessionMode','split','historyChoice','experience'];
- return Object.entries(v).every(([k,x])=>arrays.includes(k)?Array.isArray(x)&&x.length<=200&&x.every(t=>typeof t==='string'&&t.length<=100):strings.includes(k)?typeof x==='string'&&x.length<=100:k==='customSplitFocus'?Array.isArray(x)&&x.length<=6&&x.every(a=>Array.isArray(a)&&a.every(t=>typeof t==='string'&&t.length<=100)):['open','balanced','returnAfterBreak'].includes(k)?typeof x==='boolean':['step','daysPerWeek','sessionMinutes'].includes(k)?Number.isFinite(x):false);
+ const strings=['goal','targetWeight','sessionMode','split','historyChoice','experience','cardioId'];
+ return Object.entries(v).every(([k,x])=>arrays.includes(k)?Array.isArray(x)&&x.length<=200&&x.every(t=>typeof t==='string'&&t.length<=100):strings.includes(k)?typeof x==='string'&&x.length<=100:k==='customSplitFocus'?Array.isArray(x)&&x.length<=6&&x.every(a=>Array.isArray(a)&&a.every(t=>typeof t==='string'&&t.length<=100)):['open','balanced','returnAfterBreak'].includes(k)?typeof x==='boolean':['step','daysPerWeek','sessionMinutes','cardioMinutes'].includes(k)?Number.isFinite(x):false);
 }
 export function validateWorkingDrafts(value) {
  if(!object(value)||value.version!==1||!Array.isArray(value.items)||value.items.length>100||JSON.stringify(value).length>5000000)throw Error('PROGRAM_DRAFT_INVALID');

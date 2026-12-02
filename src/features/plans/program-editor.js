@@ -1,4 +1,4 @@
-import { DRAFT_KEY, removeDraftFromSnapshot } from './program-drafts.js';
+import { DRAFT_KEY, removeDraftFromSnapshot } from './program-drafts.js?v=66';
 import { archivedProgramDayIds, assignProgram, createProgram, updateProgram, validatePlanPrograms } from './programs.js';
 import { mergePlanChanges, mergeRecordChanges, sameDataValue as same } from './plan-merge.js';
 import { withPlanDataLock } from './synchronization.js';

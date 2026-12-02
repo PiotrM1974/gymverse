@@ -3,7 +3,7 @@ import { seedMuscleMapWorkout } from './helpers/seed-musclemap-workout.js';
 
 test.beforeEach(async ({ page }) => { await seedMuscleMapWorkout(page); });
 
-test('all 31 exercises and 4 variants render only catalog-approved surfaces in all four views', async ({ page }) => {
+test('all 40 strength exercises and 4 variants render mapped surfaces in all four views', async ({ page }) => {
   await page.goto('/');
   await page.locator('[data-act="startPlan"][data-plan="push_a1"]').click();
   await page.locator('#trainingAtlasDisclosure > summary').click();
@@ -18,7 +18,7 @@ test('all 31 exercises and 4 variants render only catalog-approved surfaces in a
     ]);
     return { exercises: Object.keys(EXERCISE_ATLAS_MAP), diagrams: MUSCLEMAP_DIAGRAMS.map(d => ({ id: d.id, ids: d.muscles.map(p => p.id).filter(Boolean) })) };
   });
-  expect(keys.exercises).toHaveLength(35);
+  expect(keys.exercises).toHaveLength(51);
   const diagramById = new Map(keys.diagrams.map(d => [d.id, d.ids]));
   for (const id of keys.exercises) {
     await page.evaluate(id => window.GymNastikaMuscleAtlas.update(id), id);

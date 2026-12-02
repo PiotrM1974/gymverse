@@ -1,4 +1,4 @@
-import { FULL_CATALOG_ATLAS_MAP } from './catalog-mapping.js';
+import { FULL_CATALOG_ATLAS_MAP } from './catalog-mapping.js?v=66';
 
 /** Exercise-to-surface associations. Existing pilot definitions override derived catalog entries. */
 const BASE_ATLAS_MAP = {
@@ -70,8 +70,21 @@ const BASE_ATLAS_MAP = {
   }
 };
 
+// Przybliżone grupy wspólne dla chodu, biegu i wchodzenia po schodach.
+// ACE: https://www.acefitness.org/resources/pros/expert-articles/9158/ankles-knees-and-hips-10-joint-friendly-exercises-for-the-lower-extremity/
+const cardioLegRegions = [
+  ['Mięśnie czworogłowe', 'QUADRICEPS'], ['Mięśnie pośladkowe', 'GLUTEUS'],
+  ['Mięśnie kulszowo-goleniowe', 'HAMSTRINGS'], ['Mięśnie łydki', 'CALVES']
+].map(([label, id]) => ({label, role: 'primary', precision: 'approximate', ids: [id + '_LEFT', id + '_RIGHT'], reason: 'Obszar orientacyjny; udział zależy od sposobu i intensywności ruchu.'}));
+const cardioEntry = title => ({title, cardio: true, primary: cardioLegRegions.flatMap(r => r.ids), secondary: [], approximate: cardioLegRegions.flatMap(r => r.ids), exact: [], unavailable: [], regions: cardioLegRegions, note: 'Orientacyjne grupy uczestniczące w ruchu; kolory nie przedstawiają hierarchii ani pomiaru aktywacji.'});
+const CARDIO_ATLAS_MAP = Object.fromEntries([
+  ['treadmill_walk','Marsz po płaskiej bieżni'], ['treadmill_incline','Marsz pod górę na bieżni'], ['treadmill_run','Bieg na bieżni'],
+  ['outdoor_walk','Marsz na zewnątrz'], ['outdoor_run','Bieg na zewnątrz'], ['outdoor_stairs','Wchodzenie po schodach'], ['stair_climber','Schody treningowe']
+].map(([id,title]) => [id,cardioEntry(title)]));
+
 export const EXERCISE_ATLAS_MAP = Object.freeze({
   ...BASE_ATLAS_MAP,
+  ...CARDIO_ATLAS_MAP,
   'leg_press/high_feet': {
     ...BASE_ATLAS_MAP.leg_press,
     title: 'Wypychanie nóg na suwnicy — Stopy wyżej na platformie',

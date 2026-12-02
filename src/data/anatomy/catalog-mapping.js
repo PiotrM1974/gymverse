@@ -1,10 +1,13 @@
 import { EXERCISE_CATALOG, EXERCISE_VARIANTS } from '../../exercise/catalog.js';
+import { STRENGTH_ADDITIONS } from '../../exercise/catalog-expansion.js';
 import { MUSCLEMAP_DIAGRAMS } from './musclemap-diagrams.js';
 
 // Exact, reviewed catalog labels only. No fuzzy name matching or implicit neighbor substitution.
 const bilateral = suffix => [`${suffix}_LEFT`, `${suffix}_RIGHT`];
 const term = (surfaceIds, precision, reason = '') => ({ surfaceIds, precision, reason });
 const TERM_MAP = Object.freeze({
+  'łydki': term(bilateral('CALVES'), 'approximate', 'Wspólny region łydki.'),
+  'mięśnie brzucha': term([...bilateral('CORE'), ...bilateral('OBLIQUE')], 'approximate', 'Region brzucha nie rozróżnia wszystkich warstw mięśni.'),
   'biceps': term(bilateral('BICEPS'), 'exact'),
   'triceps': term(bilateral('TRICEPS'), 'exact', 'Powierzchnia nie rozdziela trzech głów.'),
   'triceps (trzy głowy)': term(bilateral('TRICEPS'), 'approximate', 'TRICEPS nie rozdziela trzech głów.'),
@@ -60,6 +63,7 @@ function makeEntry(exercise, variantId) {
 
 export const FULL_CATALOG_ATLAS_MAP = Object.freeze(Object.fromEntries([
   ...EXERCISE_CATALOG.map(exercise => [exercise.id, makeEntry(exercise)]),
+  ...STRENGTH_ADDITIONS.map(exercise => [exercise.id, makeEntry(exercise)]),
   ...EXERCISE_VARIANTS.map(variant => [
     `${variant.exerciseId}/${variant.variantId}`,
     makeEntry(EXERCISE_CATALOG.find(ex => ex.id === variant.exerciseId), variant.variantId)
@@ -68,7 +72,7 @@ export const FULL_CATALOG_ATLAS_MAP = Object.freeze(Object.fromEntries([
 
 export function validateFullCatalogAtlasMap() {
   const errors = [];
-  const expected = EXERCISE_CATALOG.length + EXERCISE_VARIANTS.length;
+  const expected = EXERCISE_CATALOG.length + STRENGTH_ADDITIONS.length + EXERCISE_VARIANTS.length;
   if (EXERCISE_CATALOG.length !== 31 || EXERCISE_VARIANTS.length !== 4 || Object.keys(FULL_CATALOG_ATLAS_MAP).length !== expected) errors.push('CATALOG_OR_VARIANT_COUNT_MISMATCH');
   for (const [exerciseId, entry] of Object.entries(FULL_CATALOG_ATLAS_MAP)) for (const region of entry.regions) {
     if (!['primary', 'secondary'].includes(region.role)) errors.push(`${exerciseId}:ROLE_INVALID:${region.label}`);
