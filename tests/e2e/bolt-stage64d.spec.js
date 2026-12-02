@@ -9,7 +9,7 @@ async function openNew(page){await page.locator('[data-act="editPlans"]').click(
 async function data(page){return page.evaluate(()=>window.__gymverseTestHarness.getStore().refreshSnapshot());}
 async function records(page){return JSON.parse((await data(page))[KEY]||'{"items":[]}').items;}
 async function saved(page){await expect(page.locator('#view-program-editor [data-working-status]')).toHaveText('Szkic zachowany na tym urządzeniu.');}
-async function fill(page,name){await page.getByLabel('Nazwa dnia',{exact:true}).fill(name);await action(page,'edit').click();await page.locator('#peAddSelect').selectOption('db_fly');await page.locator('[data-act="peAdd"]').click();await page.locator('[data-field="peVariant"]').last().selectOption('incline');await page.locator('[data-field="peRest"]').last().selectOption('120');await page.getByRole('button',{name:'← Wróć do programu',exact:true}).click();await saved(page);}
+async function fill(page,name){await page.getByLabel('Nazwa dnia',{exact:true}).fill(name);await action(page,'edit').click();await page.locator('[data-act="peOpenPicker"]').click(); await page.locator('[data-pick="db_fly"]').click();await page.locator('[data-field="peVariant"]').last().selectOption('incline');await page.locator('[data-field="peRest"]').last().selectOption('120');await page.getByRole('button',{name:'← Wróć do programu',exact:true}).click();await saved(page);}
 for(const count of [1,3,6])test(`durable ${count} day draft resumes after page closes without unload`,async({page,context},testInfo)=>{
  await seed(page);await page.getByLabel('Nazwa programu',{exact:true}).fill(`Roboczy ${count}`);
  for(let i=0;i<count;i++){if(i)await action(page,'add').click();await fill(page,`Dzień ${i+1}`);}

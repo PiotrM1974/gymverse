@@ -23,7 +23,9 @@ test('shows English built-in exercise names without rewriting saved names', asyn
   await page.locator('[data-act="editPlans"]').click();
   await page.locator('[data-act="peOpen"][data-id="push_a1"]').click();
   await expect(page.locator('#planEditBody')).toContainText('Incline Dumbbell Press');
-  await expect(page.locator('#peAddSelect option[value="tri_machine"]')).toHaveText('Machine Triceps Extension');
+  await page.locator('[data-act="peOpenPicker"]').click();
+  await expect(page.locator('[data-pick="tri_machine"]')).toContainText('Machine Triceps Extension');
+  await page.locator('[data-picker-close]').click();
   await page.getByRole('button', { name: 'Plany', exact: true }).click();
 
   await page.locator('[data-act="startPlan"][data-plan="push_a1"]').click();

@@ -17,8 +17,7 @@ const action=(page,name)=>page.locator(`#view-program-editor [data-program-actio
 async function fillDay(page,name){
   await page.getByLabel('Nazwa dnia',{exact:true}).fill(name);
   await action(page,'edit').click();
-  await page.locator('#peAddSelect').selectOption('bench_flat');
-  await page.locator('[data-act="peAdd"]').click();
+  await page.locator('[data-act="peOpenPicker"]').click(); await page.locator('[data-pick="bench_flat"]').click();
   await page.locator('[data-field="peRest"]').last().selectOption('90');
   await page.getByRole('button',{name:'← Wróć do programu',exact:true}).click();
   await expect(page.locator('#view-program-editor [data-working-status]')).toHaveText('Szkic zachowany na tym urządzeniu.');
@@ -141,7 +140,7 @@ test('new program save waits for the shared lock held by another tab',async({pag
 
 test('day editor preserves exercise order variants sets reps and rest in the program',async({page})=>{
   await seed(page);await fillDay(page,'Ćwiczenia');await action(page,'edit').click();
-  await page.locator('#peAddSelect').selectOption('db_fly');await page.locator('[data-act="peAdd"]').click();
+  await page.locator('[data-act="peOpenPicker"]').click(); await page.locator('[data-pick="db_fly"]').click();
   await page.locator('[data-field="peVariant"]').last().selectOption('incline');
   await page.locator('[data-field="peTarget"]').last().fill('10-15');await page.locator('[data-field="peTarget"]').last().press('Tab');
   await page.locator('[data-act="peSets"][data-i="1"][data-d="1"]').click();

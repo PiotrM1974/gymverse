@@ -68,3 +68,24 @@ test('a known revision cannot transfer a draft to another profile or program',as
 });
 
 test('legacy exercises without target survive generated draft backup; malformed answers fail',async()=>{const s=store(),item={id:'draft-legacy',revision:null,...payload()};item.draft.plans.push({id:'legacy',title:'Legacy',exercises:[{key:'bench_flat',sets:3}]});item.draft.basePlans=structuredClone(item.draft.plans.slice(1));item.draft.generatorAnswers={goal:'fitness',daysPerWeek:3,focus:['chest']};const saved=await saveWorkingDraft(s,item,{locks});expect(readWorkingDrafts(s.data[DRAFT_KEY]).items[0]).toEqual(saved);saved.draft.generatorAnswers.focus='invalid';await expect(saveWorkingDraft(s,saved,{locks})).rejects.toThrow('PROGRAM_DRAFT_INVALID');});
+test('ZIP v5 preserves an optional pending day deletion in a recoverable draft',async()=>{
+ const item={id:'draft-one',revision:'revision-one',...payload()};item.draft.deletedDayIds=['old-day'];
+ const work={version:1,items:[item]};const snap={gymverse_schema:4,gymverse_plans:[],[DRAFT_KEY]:work};
+ expect(readWorkingDrafts(work).items[0].draft.deletedDayIds).toEqual(['old-day']);
+ const preview=await previewBackupV5(await createBackupV5(snap));expect(preview.snapshot[DRAFT_KEY]).toEqual(work);
+ const invalid=structuredClone(work);invalid.items[0].draft.deletedDayIds=['day-one'];expect(()=>readWorkingDrafts(invalid)).toThrow('PROGRAM_DRAFT_INVALID');
+});
+test('drafts with pending deletions use a version rejected by old clients and return to v1 after removal',async()=>{
+ const s=store(), first=await saveWorkingDraft(s,{id:'draft-one',revision:null,...payload()},{locks});
+ const changed=structuredClone(first);changed.draft.deletedDayIds=['old-day'];
+ const saved=await saveWorkingDraft(s,changed,{locks});
+ expect(JSON.parse(s.data[DRAFT_KEY]).version).toBe(2);
+ expect(readWorkingDrafts(s.data[DRAFT_KEY]).items[0].draft.deletedDayIds).toEqual(['old-day']);
+ await removeWorkingDraft(s,saved,{locks});expect(JSON.parse(s.data[DRAFT_KEY]).version).toBe(1);
+});
+test('version 2 draft survives ZIP and merging with version 1',async()=>{
+ const item={id:'draft-one',revision:'revision-one',...payload()};item.draft.deletedDayIds=['old-day'];
+ const work={version:2,items:[item]};const base={gymverse_schema:4,gymverse_plans:[],gymverse_profiles_v1:{schemaVersion:1,activeProfileId:'profile-one',profiles:[{id:'profile-one',name:'One',data:{}}]}};
+ const preview=await previewBackupV5(await createBackupV5({...base,[DRAFT_KEY]:work}));expect(preview.snapshot[DRAFT_KEY]).toEqual(work);
+ const merged=planBackupImport(base,{...base,[DRAFT_KEY]:work});expect(merged.snapshot[DRAFT_KEY]).toEqual(work);
+});

@@ -35,16 +35,13 @@ const syntheticSnapshot = () => ({
 const seedEditableState = async page => {
   await page.waitForFunction(() => document.querySelector('#migrateDataButton')?.hidden === false);
   await page.evaluate(() => {
-    localStorage.removeItem('gymverse_profiles_v1');
+    localStorage.setItem('gymverse_profiles_v1', JSON.stringify({schemaVersion:1,activeProfileId:'synthetic-profile',profiles:[{id:'synthetic-profile',name:'Test',attributes:{},data:{},planPrograms:{schemaVersion:1,assignedProgramId:null,programs:[]}}]}));
     localStorage.setItem('gymverse_plans', JSON.stringify([{ id: 'p_synthetic', title: 'Plan syntetyczny', exercises: [{ key: 'bench_flat', sets: 2, target: '8-10' }] }]));
     localStorage.setItem('gymverse_custom', JSON.stringify({}));
     localStorage.setItem('gymverse_history', JSON.stringify([{ id: 'session-synthetic', date: '2026-02-03T12:00:00.000Z', planId: 'p_synthetic', planTitle: 'Plan syntetyczny', details: [{ id: 'set-synthetic', exerciseId: 'bench_flat', exerciseName: 'Wyciskanie sztangi na ławce płaskiej', setNumber: 1, weight: 40, reps: 8, date: '2026-02-03T12:00:00.000Z' }] }]));
   });
   await page.reload();
   await page.waitForFunction(() => !!window.__gymverseTestHarness);
-  await page.locator('#backupMenuToggle').click();
-  await expect(page.locator('#migrateDataButton')).toBeVisible();
-  await page.locator('#backupMenuToggle').click();
 };
 
 const activateThenFailIndexedDb = page => page.evaluate(async () => {
@@ -106,7 +103,8 @@ test('failed IndexedDB custom exercise creation preserves both the prior custom 
   await activateThenFailIndexedDb(page);
   await page.locator('[data-act="editPlans"]').click();
   await page.locator('[data-act="peOpen"][data-id="p_synthetic"]').click();
-  await page.locator('#peAddSelect').selectOption('__custom__');
+  await page.locator('[data-act="peOpenPicker"]').click();
+  await page.locator('.exercise-picker__custom summary').click();
   await page.locator('#peCName').fill('Własne syntetyczne');
   await page.locator('[data-act="peCreateCustom"]').click();
   await expect(page.locator('#toast')).toContainText('Nie zapisano: Utworzenie ćwiczenia');

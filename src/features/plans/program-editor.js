@@ -1,5 +1,5 @@
-import { DRAFT_KEY, removeDraftFromSnapshot } from './program-drafts.js?v=66';
-import { archivedProgramDayIds, assignProgram, createProgram, updateProgram, validatePlanPrograms } from './programs.js';
+import { DRAFT_KEY, removeDraftFromSnapshot } from './program-drafts.js?v=71';
+import { archivedProgramDayIds, archivePlan, deleteProgram, assignProgram, createProgram, updateProgram, validatePlanPrograms } from './programs.js';
 import { mergePlanChanges, mergeRecordChanges, sameDataValue as same } from './plan-merge.js';
 import { withPlanDataLock } from './synchronization.js';
 
@@ -58,9 +58,12 @@ export async function commitProgramDraft(store, draft, options = {}) {
     }
     const index = state.profiles.findIndex(item => item.id === draft.profileId);
     const input = { title: draft.title, dayPlanIds: draft.dayPlanIds };
-    const profile = draft.programId
+    let profile = draft.programId
       ? updateProgram(state.profiles[index], nextPlans, draft.programId, input)
       : createProgram(state.profiles[index], nextPlans, input, draft.generatedProgramId?{id:draft.generatedProgramId}:{});
+    const deleted = draft.deletedDayIds || [];
+    if (!Array.isArray(deleted) || new Set(deleted).size !== deleted.length || deleted.some(id => !draft.basePlans.some(day => day.id === id) || draft.dayPlanIds.includes(id) || (currentProfile.planPrograms?.programs || []).some(program => program.id !== draft.programId && program.dayPlanIds.includes(id)) || archivedProgramDayIds(currentProfile).has(id) || !same(plans.find(day => day.id === id), draft.basePlans.find(day => day.id === id)))) throw new Error('PROGRAM_STATE_STALE');
+    for (const id of deleted) profile = archivePlan(profile, nextPlans, id);
     const savedProgramId=draft.programId||draft.generatedProgramId||profile.planPrograms.programs.at(-1).id;
     const savedProfile=options.assignProgram?assignProgram(profile,nextPlans,savedProgramId):profile;
     validatePlanPrograms(savedProfile.planPrograms, nextPlans);
@@ -88,5 +91,31 @@ export async function commitProgramDraft(store, draft, options = {}) {
       throw error;
     }
     return { state: nextState, plans: nextPlans, custom:updates.gymverse_custom||options.custom, programId: savedProgramId };
+  }, options.locks);
+}
+
+export async function deleteProgramDraft(store, draft, options = {}) {
+  return withPlanDataLock(async () => {
+    const before = await store.refreshSnapshot();
+    const state = JSON.parse(before.gymverse_profiles_v1 || 'null');
+    const plans = JSON.parse(before.gymverse_plans || '[]');
+    const index = state?.profiles?.findIndex(profile => profile.id === draft.profileId) ?? -1;
+    const base = draft.baseState?.profiles?.find(profile => profile.id === draft.profileId);
+    const oldProgram = base?.planPrograms?.programs.find(program => program.id === draft.programId);
+    const currentProgram = state?.profiles?.[index]?.planPrograms?.programs.find(program => program.id === draft.programId);
+    if (state?.activeProfileId !== draft.profileId || index < 0 || !oldProgram || !same(oldProgram, currentProgram) || (base.planPrograms?.assignedProgramId ?? null) !== (state.profiles[index].planPrograms?.assignedProgramId ?? null) || oldProgram.dayPlanIds.some(id => !same(plans.find(day => day.id === id), draft.basePlans.find(day => day.id === id)))) throw Error('PROGRAM_STATE_STALE');
+    if (before.gymverse_active && JSON.parse(before.gymverse_active)) throw Error('PROGRAM_ACTIVE_SESSION');
+    const next = copy(state); next.profiles[index] = deleteProgram(next.profiles[index], draft.programId);
+    const updates = { gymverse_profiles_v1: next };
+    if (options.workingDraft) updates[DRAFT_KEY] = removeDraftFromSnapshot(before[DRAFT_KEY], options.workingDraft);
+    try {
+      await store.transact(updates);
+      const after = await store.refreshSnapshot();
+      if (Object.entries(updates).some(([key,value]) => !same(JSON.parse(after[key] || 'null'), value))) { const error=Error('PROGRAM_READBACK_FAILED');error.integrityUncertain=true;throw error; }
+    } catch (error) {
+      try { const after=await store.refreshSnapshot(); if (Object.keys(updates).some(key => (after[key] ?? null) !== (before[key] ?? null))) error.integrityUncertain=true; } catch { error.integrityUncertain=true; }
+      throw error;
+    }
+    return {state: next, plans};
   }, options.locks);
 }
